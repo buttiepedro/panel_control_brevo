@@ -7,7 +7,6 @@ const MODE_LABELS = { off: 'Apagado', shadow: 'Sombra', live: 'Activo' };
 const STORES = [
   { key: 'postgres', label: 'Postgres', env: 'BOT_POSTGRES_URL', use: 'Catálogo, precios y memoria del asesor' },
   { key: 'redis', label: 'Redis', env: 'REDIS_URL', use: 'Espera de mensajes e historial tras un asesor' },
-  { key: 'mongo', label: 'MongoDB del bot', env: 'BOT_MONGODB_URI', use: 'FAQs y datos de la empresa' },
 ];
 
 function storeState(state) {

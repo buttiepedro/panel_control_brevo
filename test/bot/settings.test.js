@@ -44,18 +44,15 @@ test('no lee variables de entorno', () => {
 test('las conexiones a bases de datos vienen del entorno y no son editables', () => {
   process.env.REDIS_URL = 'redis://r:6379';
   process.env.BOT_POSTGRES_URL = 'postgres://p/db';
-  process.env.BOT_MONGODB_URI = 'mongodb://m/gm_bot';
   try {
     const cfg = getConfig();
     assert.equal(cfg.redisUrl, 'redis://r:6379');
     assert.equal(cfg.postgresUrl, 'postgres://p/db');
-    assert.equal(cfg.mongoUri, 'mongodb://m/gm_bot');
     const keys = settings.publicView().fields.map((f) => f.key);
     assert.ok(!keys.some((k) => /redis|postgres|mongo/i.test(k)));
   } finally {
     delete process.env.REDIS_URL;
     delete process.env.BOT_POSTGRES_URL;
-    delete process.env.BOT_MONGODB_URI;
   }
 });
 

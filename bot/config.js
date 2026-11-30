@@ -22,10 +22,9 @@ function getConfig() {
     redisPrefix: s.mode === 'shadow' ? 'shadow:' : '',
 
     brevo: { apiKey: s.brevoApiKey, agentId: s.brevoAgentId, baseUrl: s.brevoBaseUrl },
-    dashboardApi: { url: s.dashboardApiUrl, user: s.dashboardApiUser, password: s.dashboardApiPassword },
+    dashboardApi: { url: s.dashboardApiUrl, user: s.dashboardApiUser, password: s.dashboardApiPassword, apiKey: s.dashboardApiKey },
     redisUrl: process.env.REDIS_URL || '',
     postgresUrl: process.env.BOT_POSTGRES_URL || '',
-    mongoUri: process.env.BOT_MONGODB_URI || '',
 
     llm: {
       openaiKey: s.openaiApiKey,

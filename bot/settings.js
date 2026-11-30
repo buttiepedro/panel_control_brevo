@@ -1,7 +1,7 @@
 // Parámetros del bot editables desde el panel (botón "Configuración").
 // Se guardan en el Mongo del panel, NO en variables de entorno. En el entorno quedan
 // solo MONGODB_URI, ADMIN_PASSWORD, PORT y las conexiones a las bases de datos del bot
-// (REDIS_URL, BOT_POSTGRES_URL, BOT_MONGODB_URI), que se gestionan en Railway.
+// (REDIS_URL, BOT_POSTGRES_URL), que se gestionan en Railway.
 const mongoose = require('mongoose');
 
 const settingSchema = new mongoose.Schema({
@@ -15,7 +15,7 @@ const Setting = mongoose.models.Setting || mongoose.model('Setting', settingSche
 const GROUPS = [
   { id: 'bot', label: 'Bot', description: 'Comportamiento general del asistente.' },
   { id: 'brevo', label: 'Brevo', description: 'Conexión con Brevo Conversations para leer y enviar mensajes.' },
-  { id: 'dashboard', label: 'dashboard-api', description: 'Interruptor global del bot, clientes y catálogos.' },
+  { id: 'dashboard', label: 'dashboard-api', description: 'Interruptor global del bot, clientes, catálogos, FAQs y datos de la empresa.' },
   { id: 'models', label: 'Modelos de IA', description: 'Todos los modelos se llaman directo a la API de OpenAI.' },
   { id: 'sync', label: 'Sincronización de catálogo', description: 'Importación diaria desde WooCommerce y precios.json.' },
   { id: 'advanced', label: 'Avanzado', description: 'Valores técnicos. Cambiar solo si se sabe qué hacen.' },
@@ -50,6 +50,8 @@ const FIELDS = [
   { key: 'dashboardApiUrl', group: 'dashboard', type: 'url', label: 'URL', default: 'https://dashboard-api.rx65fd.easypanel.host' },
   { key: 'dashboardApiUser', group: 'dashboard', type: 'text', label: 'Usuario', default: 'bot_running_in_n8n' },
   { key: 'dashboardApiPassword', group: 'dashboard', type: 'secret', label: 'Contraseña', default: '' },
+  { key: 'dashboardApiKey', group: 'dashboard', type: 'secret', label: 'API key', default: '',
+    help: 'Se envía en el header x-api-key. Es la misma que usa n8n en la credencial "Header Auth".' },
 
   { key: 'openaiApiKey', group: 'models', type: 'secret', label: 'API key de OpenAI', default: '',
     help: 'Se usa para los tres agentes, la transcripción de audios y el análisis de imágenes.' },

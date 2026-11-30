@@ -1,13 +1,11 @@
-// Conexiones perezosas a los stores que comparte con n8n: Redis, Postgres y el Mongo
-// de FAQs / business_info (distinto del Mongo del panel).
+// Conexiones perezosas a las bases del bot (Redis y Postgres), configuradas por
+// variables de entorno en Railway.
 const Redis = require('ioredis');
 const { Pool } = require('pg');
-const mongoose = require('mongoose');
 const { getConfig } = require('../config');
 
 let redis;
 let pool;
-let mongoConn;
 
 function getRedis() {
   if (!redis) {
@@ -29,16 +27,6 @@ function getPg() {
   return pool;
 }
 
-async function getBotMongo() {
-  if (!mongoConn) {
-    const { mongoUri } = getConfig();
-    if (!mongoUri) throw new Error('Falta BOT_MONGODB_URI en las variables del servidor');
-    mongoConn = mongoose.createConnection(mongoUri);
-  }
-  await mongoConn.asPromise();
-  return mongoConn.db;
-}
-
 function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error('sin respuesta')), ms))]);
 }
@@ -55,21 +43,19 @@ async function checkStores() {
       return { configured: true, ok: false, error: err.message };
     }
   };
-  const [redisState, postgres, mongo] = await Promise.all([
+  const [redisState, postgres] = await Promise.all([
     check(Boolean(cfg.redisUrl), () => getRedis().ping()),
     check(Boolean(cfg.postgresUrl), () => getPg().query('SELECT 1')),
-    check(Boolean(cfg.mongoUri), async () => (await getBotMongo()).command({ ping: 1 })),
   ]);
-  return { redis: redisState, postgres, mongo };
+  return { redis: redisState, postgres };
 }
 
 async function closeStores() {
   await Promise.allSettled([
     redis && redis.quit(),
     pool && pool.end(),
-    mongoConn && mongoConn.close(),
   ]);
-  redis = pool = mongoConn = undefined;
+  redis = pool = undefined;
 }
 
-module.exports = { getRedis, getPg, getBotMongo, checkStores, closeStores };
+module.exports = { getRedis, getPg, checkStores, closeStores };

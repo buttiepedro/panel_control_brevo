@@ -1,6 +1,6 @@
 // Contexto que se inyecta a los agentes: empresa, FAQs, catálogos, lista de
 // productos con stock, último producto mencionado e historial tras un asesor.
-const { getBotMongo, getRedis } = require('./clients/stores');
+const { getRedis } = require('./clients/stores');
 const dashboardApi = require('./clients/dashboardApi');
 const catalog = require('./catalog');
 
@@ -77,15 +77,10 @@ function historyFromWebhook(body) {
   }));
 }
 
-const getBusinessInfo = () => cached('business', async () => {
-  const db = await getBotMongo();
-  return formatBusinessInfo(await db.collection('business_info').findOne({}));
-});
+// FAQs y datos de la empresa: se editan en el dashboard de GM (dashboard-api).
+const getBusinessInfo = () => cached('business', async () => formatBusinessInfo(await dashboardApi.getBusiness()));
 
-const getFaqs = () => cached('faqs', async () => {
-  const db = await getBotMongo();
-  return formatFaqs(await db.collection('faqs').find({}).toArray());
-});
+const getFaqs = () => cached('faqs', async () => formatFaqs(await dashboardApi.getFaqs()));
 
 const getCatalogsText = () => cached('catalogs', async () => formatCatalogs(await dashboardApi.getCatalogs()));
 

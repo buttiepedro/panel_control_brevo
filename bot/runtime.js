@@ -8,7 +8,7 @@ const pipeline = require('./pipeline');
 const sync = require('../sync');
 
 const DEBOUNCE_KEYS = ['mode', 'debounceSeconds'];
-const DASHBOARD_KEYS = ['dashboardApiUrl', 'dashboardApiUser', 'dashboardApiPassword'];
+const DASHBOARD_KEYS = ['dashboardApiUrl', 'dashboardApiUser', 'dashboardApiPassword', 'dashboardApiKey'];
 const CONTEXT_KEYS = DASHBOARD_KEYS;
 const SYNC_KEYS = ['syncEnabled', 'cronProductos', 'cronVariantes', 'cronPrecios', 'timezone'];
 

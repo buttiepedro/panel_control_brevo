@@ -141,8 +141,9 @@ corregidos están en [`docs/n8n/FLUJO.md`](docs/n8n/FLUJO.md).
 - Webhook para Brevo: `POST /webhooks/brevo` (con `?token=` si se define el token del webhook).
 - **Todos los parámetros se editan desde el botón "Configuración" del panel** y se
   guardan en MongoDB (colección `settings`); no se leen del `.env`. Los cambios se
-  aplican al guardar, sin reiniciar. Solo `MONGODB_URI`, `ADMIN_PASSWORD` y `PORT`
-  siguen en el entorno. Las claves no se devuelven al navegador (se muestran enmascaradas).
+  aplican al guardar, sin reiniciar. En el entorno quedan `MONGODB_URI`,
+  `ADMIN_PASSWORD`, `PORT` y las conexiones a las bases del bot (`REDIS_URL`,
+  `BOT_POSTGRES_URL`), que en Railway apuntan a sus servicios Redis y Postgres. Las claves no se devuelven al navegador (se muestran enmascaradas).
 - Modo del bot:
   - Apagado (por defecto): el webhook responde 200 y no hace nada.
   - Sombra: procesa todo pero no envía mensajes, no deriva, no escribe memoria
