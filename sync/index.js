@@ -114,21 +114,32 @@ async function syncVariantes() {
   const { base } = wcConfig();
   const { rows } = await getPg().query("SELECT id FROM gmpromociones_lista_precios WHERE tipo_producto = 'variable'");
   let updated = 0;
-  for (const { id } of rows) {
-    try {
-      const variations = await fetchAllPages(`${base}/wp-json/wc/v3/products/${id}/variations`, 100);
-      if (!variations.length) continue;
-      const { stock_disponible, variantes } = mapVariations(variations);
-      await getPg().query(
-        'UPDATE gmpromociones_lista_precios SET stock_disponible = $2, variantes = $3 WHERE id = $1',
-        [id, stock_disponible, JSON.stringify(variantes)],
-      );
-      updated += 1;
-    } catch (err) {
-      console.error(`[sync] variantes de ${id}:`, err.message);
+  let failed = 0;
+  let next = 0;
+  // Pocas consultas en paralelo para no saturar WooCommerce (hay ~2000 productos variables).
+  const CONCURRENCY = 4;
+  async function worker() {
+    while (next < rows.length) {
+      const { id } = rows[next];
+      next += 1;
+      try {
+        const variations = await fetchAllPages(`${base}/wp-json/wc/v3/products/${id}/variations`, 100);
+        if (!variations.length) continue;
+        const { stock_disponible, variantes } = mapVariations(variations);
+        await getPg().query(
+          'UPDATE gmpromociones_lista_precios SET stock_disponible = $2, variantes = $3 WHERE id = $1',
+          [id, stock_disponible, JSON.stringify(variantes)],
+        );
+        updated += 1;
+        if (updated % 200 === 0) console.log(`[sync] variantes: ${updated}/${rows.length}`);
+      } catch (err) {
+        failed += 1;
+        console.error(`[sync] variantes de ${id}:`, err.message);
+      }
     }
   }
-  return { variables: rows.length, actualizados: updated };
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+  return { variables: rows.length, actualizados: updated, errores: failed };
 }
 
 async function syncPrecios() {
