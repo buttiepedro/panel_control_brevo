@@ -1,6 +1,7 @@
 // Parámetros del bot editables desde el panel (botón "Configuración").
-// Se guardan en el Mongo del panel, NO en variables de entorno. Solo quedan en el
-// entorno MONGODB_URI, ADMIN_PASSWORD y PORT, que hacen falta para arrancar.
+// Se guardan en el Mongo del panel, NO en variables de entorno. En el entorno quedan
+// solo MONGODB_URI, ADMIN_PASSWORD, PORT y las conexiones a las bases de datos del bot
+// (REDIS_URL, BOT_POSTGRES_URL, BOT_MONGODB_URI), que se gestionan en Railway.
 const mongoose = require('mongoose');
 
 const settingSchema = new mongoose.Schema({
@@ -16,7 +17,6 @@ const GROUPS = [
   { id: 'brevo', label: 'Brevo', description: 'Conexión con Brevo Conversations para leer y enviar mensajes.' },
   { id: 'dashboard', label: 'dashboard-api', description: 'Interruptor global del bot, clientes y catálogos.' },
   { id: 'models', label: 'Modelos de IA', description: 'Todos los modelos se llaman directo a la API de OpenAI.' },
-  { id: 'stores', label: 'Bases de datos', description: 'Redis, Postgres y Mongo compartidos con n8n. Un cambio reconecta.' },
   { id: 'sync', label: 'Sincronización de catálogo', description: 'Importación diaria desde WooCommerce y precios.json.' },
   { id: 'advanced', label: 'Avanzado', description: 'Valores técnicos. Cambiar solo si se sabe qué hacen.' },
 ];
@@ -69,12 +69,6 @@ const FIELDS = [
   { key: 'modelVision', group: 'models', type: 'text', label: 'Modelo para imágenes', default: 'gpt-4o' },
   { key: 'modelTranscribe', group: 'models', type: 'text', label: 'Modelo para audios', default: 'whisper-1' },
 
-  { key: 'redisUrl', group: 'stores', type: 'secret', label: 'Redis (URL)', default: '',
-    help: 'redis://usuario:clave@host:6379' },
-  { key: 'postgresUrl', group: 'stores', type: 'secret', label: 'Postgres (URL)', default: '',
-    help: 'postgres://usuario:clave@host:5432/base — catálogo, precios y memoria de chat.' },
-  { key: 'botMongoUri', group: 'stores', type: 'secret', label: 'Mongo de FAQs (URI)', default: '',
-    help: 'Debe incluir el nombre de la base con las colecciones faqs y business_info.' },
 
   { key: 'syncEnabled', group: 'sync', type: 'boolean', label: 'Sincronización automática', default: false,
     help: 'Dejar apagado mientras sigan activos los crons de n8n.' },

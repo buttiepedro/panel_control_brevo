@@ -4,6 +4,45 @@ import { fetchSettings, saveSettings } from '../lib/api';
 
 const MODE_LABELS = { off: 'Apagado', shadow: 'Sombra', live: 'Activo' };
 
+const STORES = [
+  { key: 'postgres', label: 'Postgres', env: 'BOT_POSTGRES_URL', use: 'Catálogo, precios y memoria del asesor' },
+  { key: 'redis', label: 'Redis', env: 'REDIS_URL', use: 'Espera de mensajes e historial tras un asesor' },
+  { key: 'mongo', label: 'MongoDB del bot', env: 'BOT_MONGODB_URI', use: 'FAQs y datos de la empresa' },
+];
+
+function storeState(state) {
+  if (!state || !state.configured) return { className: 'is-missing', text: 'Sin configurar' };
+  if (state.ok) return { className: 'is-ok', text: 'Conectada' };
+  return { className: 'is-error', text: `Sin conexión${state.error ? `: ${state.error}` : ''}` };
+}
+
+function StoresCard({ stores }) {
+  return (
+    <section className="settings-card" aria-labelledby="group-stores">
+      <header>
+        <h3 id="group-stores" className="settings-card-title">Bases de datos</h3>
+        <p className="settings-muted">
+          Se configuran en las variables del servidor (Railway), no desde este panel.
+        </p>
+      </header>
+      <ul className="settings-stores">
+        {STORES.map((store) => {
+          const state = storeState(stores && stores[store.key]);
+          return (
+            <li key={store.key}>
+              <div>
+                <span className="settings-label">{store.label}</span>
+                <p className="settings-help">{store.use} · <code>{store.env}</code></p>
+              </div>
+              <span className={`settings-store-state ${state.className}`}>{state.text}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function formatDate(value) {
   if (!value) return 'Nunca';
   return new Date(value).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
@@ -248,6 +287,8 @@ export default function SettingsPage({ password, onDirtyChange, onToast }) {
           <span className="settings-muted">Última modificación: {formatDate(data.updatedAt)}</span>
         </div>
       </div>
+
+      <StoresCard stores={data.stores} />
 
       {fieldsByGroup.map((group) => {
         const content = (

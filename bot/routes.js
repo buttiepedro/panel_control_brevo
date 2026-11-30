@@ -5,6 +5,7 @@ const { notifyError } = require('./errors');
 const { validatePassword } = require('../middleware/auth');
 const BotRun = require('../models/BotRun');
 const settings = require('./settings');
+const { checkStores } = require('./clients/stores');
 
 // POST /webhooks/brevo — reemplazo del webhook de n8n. Responde 200 al instante
 // (Brevo no espera la respuesta del bot) y procesa en segundo plano.
@@ -44,8 +45,8 @@ api.get('/status', validatePassword, (req, res) => {
 // GET/PUT /api/bot/settings — parámetros editables desde "Configuración".
 // Los secretos se devuelven enmascarados; en el PUT, "" deja el secreto como está y
 // null lo borra.
-api.get('/settings', validatePassword, (req, res) => {
-  res.json(settings.publicView());
+api.get('/settings', validatePassword, async (req, res) => {
+  res.json({ ...settings.publicView(), stores: await checkStores() });
 });
 
 api.put('/settings', validatePassword, async (req, res) => {
@@ -55,7 +56,7 @@ api.put('/settings', validatePassword, async (req, res) => {
   }
   try {
     const { changed, view } = await settings.update(values);
-    res.json({ ...view, changed });
+    res.json({ ...view, changed, stores: await checkStores() });
   } catch (error) {
     const known = error instanceof settings.SettingsError;
     if (!known) console.error('Error en PUT /api/bot/settings:', error);

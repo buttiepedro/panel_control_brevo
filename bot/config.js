@@ -1,5 +1,6 @@
 // Configuración del bot derivada de los parámetros guardados en el panel
-// (bot/settings.js). No se lee nada de variables de entorno.
+// (bot/settings.js). Lo único que viene del entorno son las conexiones a las bases
+// de datos del bot, que se gestionan en Railway.
 const settings = require('./settings');
 
 function getConfig() {
@@ -22,9 +23,9 @@ function getConfig() {
 
     brevo: { apiKey: s.brevoApiKey, agentId: s.brevoAgentId, baseUrl: s.brevoBaseUrl },
     dashboardApi: { url: s.dashboardApiUrl, user: s.dashboardApiUser, password: s.dashboardApiPassword },
-    redisUrl: s.redisUrl,
-    postgresUrl: s.postgresUrl,
-    mongoUri: s.botMongoUri,
+    redisUrl: process.env.REDIS_URL || '',
+    postgresUrl: process.env.BOT_POSTGRES_URL || '',
+    mongoUri: process.env.BOT_MONGODB_URI || '',
 
     llm: {
       openaiKey: s.openaiApiKey,
