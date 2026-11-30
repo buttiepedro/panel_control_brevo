@@ -1,0 +1,54 @@
+// Configuración del bot derivada de los parámetros guardados en el panel
+// (bot/settings.js). No se lee nada de variables de entorno.
+const settings = require('./settings');
+
+function getConfig() {
+  const s = settings.current();
+  return {
+    // off: el webhook responde 200 y no hace nada.
+    // shadow: procesa todo pero NO escribe en sistemas compartidos con n8n
+    //         (no envía por Brevo, no deriva, no toca memoria ni Redis de n8n) y
+    //         guarda la respuesta que habría dado en la colección botruns.
+    // live: reemplaza a n8n.
+    mode: s.mode,
+    webhookToken: s.webhookToken,
+    debounceMs: s.debounceSeconds * 1000,
+    allowedPrefixes: s.allowedPrefixes,
+    ignoredSources: s.ignoredSources,
+    timezone: s.timezone,
+    memoryWindow: s.memoryWindow,
+    maxToolIterations: s.maxToolIterations,
+    redisPrefix: s.mode === 'shadow' ? 'shadow:' : '',
+
+    brevo: { apiKey: s.brevoApiKey, agentId: s.brevoAgentId, baseUrl: s.brevoBaseUrl },
+    dashboardApi: { url: s.dashboardApiUrl, user: s.dashboardApiUser, password: s.dashboardApiPassword },
+    redisUrl: s.redisUrl,
+    postgresUrl: s.postgresUrl,
+    mongoUri: s.botMongoUri,
+
+    llm: {
+      openaiKey: s.openaiApiKey,
+      openaiUrl: s.openaiBaseUrl,
+      modelComercial: s.modelComercial,
+      modelFaqs: s.modelFaqs,
+      modelRedactor: s.modelRedactor,
+      modelVision: s.modelVision,
+      modelTranscribe: s.modelTranscribe,
+    },
+
+    memoryTables: { faqs: s.memoryTableFaqs, comercial: s.memoryTableComercial, redactor: s.memoryTableRedactor },
+
+    sync: {
+      enabled: s.syncEnabled,
+      wcBaseUrl: s.wcBaseUrl,
+      wcConsumerKey: s.wcConsumerKey,
+      wcConsumerSecret: s.wcConsumerSecret,
+      preciosJsonUrl: s.preciosJsonUrl,
+      crons: { productos: s.cronProductos, variantes: s.cronVariantes, precios: s.cronPrecios },
+    },
+
+    errorWebhookUrl: s.errorWebhookUrl,
+  };
+}
+
+module.exports = { getConfig };

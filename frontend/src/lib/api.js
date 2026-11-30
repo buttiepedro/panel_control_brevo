@@ -46,3 +46,20 @@ export async function deleteConversation(phoneNumber, password) {
   });
   return parseResponse(response);
 }
+
+export async function fetchSettings(password) {
+  const response = await fetch(`${API_BASE}/bot/settings`, {
+    headers: buildHeaders(password),
+  });
+  return parseResponse(response);
+}
+
+// values: solo los campos modificados. En secretos, null borra el valor guardado.
+export async function saveSettings(values, password) {
+  const response = await fetch(`${API_BASE}/bot/settings`, {
+    method: 'PUT',
+    headers: buildHeaders(password, true),
+    body: JSON.stringify({ values }),
+  });
+  return parseResponse(response);
+}

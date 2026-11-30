@@ -1,6 +1,7 @@
 import React from 'react';
 
-export default function Header({ onRefresh, onLogout, theme, onToggleTheme }) {
+export default function Header({ onRefresh, onLogout, theme, onToggleTheme, view, onToggleSettings }) {
+  const inSettings = view === 'settings';
   const handleDashboardClick = () => {
     window.open('https://dashboard-frontend.rx65fd.easypanel.host/', '_blank');
   };
@@ -9,7 +10,7 @@ export default function Header({ onRefresh, onLogout, theme, onToggleTheme }) {
     <header className="header">
       <div className="header-title-box">
         <div className="brand-badge">GM promociones · Brevo</div>
-        <h1>Panel de Derivaciones</h1>
+        <h1>{inSettings ? 'Configuración' : 'Panel de Derivaciones'}</h1>
       </div>
       <div className="header-actions">
         <button
@@ -23,8 +24,18 @@ export default function Header({ onRefresh, onLogout, theme, onToggleTheme }) {
         <button type="button" className="header-btn" onClick={handleDashboardClick}>
           Dashboard ↗
         </button>
-        <button type="button" className="header-btn" onClick={onRefresh}>
-          Actualizar
+        {!inSettings && (
+          <button type="button" className="header-btn" onClick={onRefresh}>
+            Actualizar
+          </button>
+        )}
+        <button
+          type="button"
+          className={`header-btn${inSettings ? ' is-active' : ''}`}
+          onClick={onToggleSettings}
+          aria-pressed={inSettings}
+        >
+          {inSettings ? '← Volver al panel' : 'Configuración'}
         </button>
         <button type="button" className="header-btn danger" onClick={onLogout}>
           Cerrar sesión

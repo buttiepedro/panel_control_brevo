@@ -1,0 +1,145 @@
+{
+  "createdAt": "2026-03-25T13:03:41.504Z",
+  "updatedAt": "2026-04-06T16:35:18.000Z",
+  "id": "3KywyfeSoreGClPd",
+  "name": "Registro de Errores",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        0
+      ],
+      "id": "fa3f2d11-de8c-4611-bf70-4819fbbe5506",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a4753a6-59e7-4183-a957-9075740bc26c",
+              "name": "Proyecto / Servidor",
+              "value": "Aluwind - Anodal - Titus - Demos",
+              "type": "string"
+            },
+            {
+              "id": "f5bee064-57da-46eb-9496-6c1f6e44bfaa",
+              "name": "Workflow",
+              "value": "={{ $json.workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "c67a317b-20c7-4ef8-b7e2-dd0248fed9bf",
+              "name": "Mensaje de error",
+              "value": "={{ $json.execution.error.message }}",
+              "type": "string"
+            },
+            {
+              "id": "2932f4f8-9712-4973-ab22-7a14c7d484c9",
+              "name": "url",
+              "value": "={{ $json.execution.url }}",
+              "type": "string"
+            },
+            {
+              "id": "83f202d1-cd39-46f8-a981-c4d19ce6a815",
+              "name": "Ultimo nodo ejecutado",
+              "value": "={{ $json.execution.lastNodeExecuted }}",
+              "type": "string"
+            },
+            {
+              "id": "cea054ab-0d3e-4dd2-9e87-276481b7b2df",
+              "name": "Hora",
+              "value": "={{ $now }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        0
+      ],
+      "id": "d6b25cb4-1cb6-4651-b084-9b419386e0c5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://n8n-n8n.mo3rfm.easypanel.host/webhook/286b2c71-f50a-4ca4-8f39-0fbe8632b31b",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=Servidor",
+              "value": "={{ $json[\"Proyecto / Servidor\"] }}"
+            },
+            {
+              "name": "Workflow",
+              "value": "={{ $json.Workflow }}"
+            },
+            {
+              "name": "Error",
+              "value": "={{ $json[\"Mensaje de error\"] }}"
+            },
+            {
+              "name": "Ejecucion",
+              "value": "={{ $json.url }}"
+            },
+            {
+              "name": "Nodo Error",
+              "value": "={{ $json[\"Ultimo nodo ejecutado\"] }}"
+            },
+            {
+              "name": "Fecha",
+              "value": "={{ $json.Hora }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "518475d6-7c8d-47cb-95a9-c540db2910ae",
+      "name": "HTTP Request"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

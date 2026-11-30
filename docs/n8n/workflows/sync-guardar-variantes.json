@@ -1,0 +1,419 @@
+{
+  "createdAt": "2026-06-24T13:17:07.383Z",
+  "updatedAt": "2026-08-18T16:14:37.000Z",
+  "id": "hWfDPhr6GWp9CPQJ",
+  "name": "Guardar Variantes de Productos",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "url": "=https://gmpromociones.com.ar/wp-json/wc/v3/products/{{ $json.id }}/variations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "requestInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -176,
+        80
+      ],
+      "id": "e3314869-bb2c-46c5-86f9-6b243c5f1a9c",
+      "name": "Buscar Variantes",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBasicAuth": {
+          "name": "WooCommerce"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Producto actual que está procesando el loop\nconst producto = $('Loop Over Items').item.json;\n\n// Variantes devueltas por el nodo HTTP\nconst variantes = $input.all().map(item => {\n  const v = item.json;\n\n  let nombreVariante = \"Variante sin nombre\";\n\n  if (Array.isArray(v.attributes) && v.attributes.length > 0) {\n    nombreVariante = v.attributes.map(attr => attr.option).join(\" - \");\n  } else if (v.name) {\n    nombreVariante = v.name;\n  }\n\n  let stock = -1;\n\n  if (v.manage_stock === true || v.manage_stock === 'true') {\n    stock = parseInt(v.stock_quantity ?? 0, 10);\n    if (isNaN(stock)) stock = 0;\n  }\n\n  return {\n    id: v.id,\n    nombre: nombreVariante,\n    precio: Number(v.price || v.regular_price || 0),\n    stock,\n    stock_status: v.stock_status || 'outofstock'\n  };\n});\n\nconst tieneStockGestionado = variantes.some(v => v.stock !== -1);\n\nconst stock_disponible = tieneStockGestionado\n  ? variantes.reduce((acc, v) => acc + Math.max(v.stock, 0), 0)\n  : -1;\n\nconst stock_status = variantes.some(v => v.stock_status === 'instock')\n  ? 'instock'\n  : 'outofstock';\n\nreturn [{\n  json: {\n    id: producto.id,\n    producto: producto.producto,\n    precio: Number(producto.precio || 0),\n    descripcion: producto.descripcion || '',\n    link_pagina: producto.link_pagina || '',\n    stock_disponible,\n    stock_status,\n    tipo_producto: 'variable',\n    variantes: {\n      lista: variantes\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        80
+      ],
+      "id": "3ff95458-3110-4492-8a7f-086f79039738",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "tipo_producto",
+              "value": "variable"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -608,
+        64
+      ],
+      "id": "117d15e6-d3cc-4307-ae0a-bbf214a9c2b4",
+      "name": "Select rows from a table",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "stock_disponible": "={{ $json.stock_disponible }}",
+            "variantes": "={{ $json.variantes }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "producto",
+              "displayName": "producto",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "precio",
+              "displayName": "precio",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "descripcion",
+              "displayName": "descripcion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "link_pagina",
+              "displayName": "link_pagina",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "stock_disponible",
+              "displayName": "stock_disponible",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "tipo_producto",
+              "displayName": "tipo_producto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "variantes",
+              "displayName": "variantes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "object",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        624,
+        80
+      ],
+      "id": "da952e2b-d5b6-41a7-bfb3-79ee063a6108",
+      "name": "Update rows in a table",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -400,
+        64
+      ],
+      "id": "5bd51b83-8751-48e8-897c-61c898c0d217",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -80
+      ],
+      "id": "72efd80f-e50b-46aa-8792-9909e9e5beec",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "54cf8eb8-90e7-4607-8be9-71277f771254",
+              "leftValue": "={{ $json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        80
+      ],
+      "id": "7337d25b-40ff-4041-b99f-6d1141778b69",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Producto actual que está procesando el loop\nconst producto = $('Loop Over Items').item.json;\n\n// Variantes devueltas por el nodo HTTP\nconst variantes = $input.all().map(item => {\n  const v = item.json;\n\n  let nombreVariante = \"Variante sin nombre\";\n\n  if (Array.isArray(v.attributes) && v.attributes.length > 0) {\n    nombreVariante = v.attributes.map(attr => attr.option).join(\" - \");\n  } else if (v.name) {\n    nombreVariante = v.name;\n  }\n\n  let stock = -1;\n\n  if (v.manage_stock === true || v.manage_stock === 'true') {\n    stock = parseInt(v.stock_quantity ?? 0, 10);\n    if (isNaN(stock)) stock = 0;\n  }\n\n  return {\n    id: v.id,\n    nombre: nombreVariante,\n    precio: Number(v.price || v.regular_price || 0),\n    stock,\n    stock_status: v.stock_status || 'outofstock'\n  };\n});\n\nconst tieneStockGestionado = variantes.some(v => v.stock !== -1);\n\nconst stock_disponible = tieneStockGestionado\n  ? variantes.reduce((acc, v) => acc + Math.max(v.stock, 0), 0)\n  : -1;\n\nconst stock_status = variantes.some(v => v.stock_status === 'instock')\n  ? 'instock'\n  : 'outofstock';\n\nreturn [{\n  json: {\n    id: producto.id,\n    producto: producto.producto,\n    precio: Number(producto.precio || 0),\n    descripcion: producto.descripcion || '',\n    link_pagina: producto.link_pagina || '',\n    stock_disponible,\n    stock_status,\n    tipo_producto: 'variable',\n    variantes: {\n      lista: variantes\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        384
+      ],
+      "id": "697cd80d-075b-4b17-aa30-796047d14594",
+      "name": "Code5"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -848,
+        64
+      ],
+      "id": "29431729-232f-474c-983c-11b9a3ad79c6",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "connections": {
+    "Buscar Variantes": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "Update rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update rows in a table": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Buscar Variantes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

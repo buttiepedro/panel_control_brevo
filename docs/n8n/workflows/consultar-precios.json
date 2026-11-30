@@ -1,0 +1,607 @@
+{
+  "createdAt": "2026-08-14T13:37:59.406Z",
+  "updatedAt": "2026-09-30T17:11:37.000Z",
+  "id": "V5maGWC1D8sKw9eq",
+  "name": "Consultar Precios",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "nombre_producto"
+            },
+            {
+              "name": "product_id"
+            },
+            {
+              "name": "variation_id"
+            },
+            {
+              "name": "cantidad"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        0
+      ],
+      "id": "3ab62dd0-bb38-4216-b304-7ad48c8aea3b",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH productos_filtrados AS (\n    -- 1. Buscamos todas las variaciones reales existentes para ese product_id o nombre\n    -- y obtenemos el nombre específico de la variante desde gmpromociones_lista_precios\n    SELECT \n        p.id AS producto_db_id,\n        p.sku,\n        p.product_id,\n        p.variation_id,\n        p.nombre_producto,\n        COALESCE(v.elem->>'nombre', p.nombre_producto) AS nombre_variante,\n        p.precio_base\n    FROM productos_NewTable p\n    LEFT JOIN gmpromociones_lista_precios lp \n           ON lp.id = p.product_id\n    LEFT JOIN LATERAL jsonb_array_elements(\n        CASE \n            WHEN jsonb_typeof(lp.variantes->'lista') = 'array' THEN lp.variantes->'lista' \n            ELSE '[]'::jsonb \n        END\n    ) AS v(elem) \n           ON (v.elem->>'id')::bigint = p.variation_id\n    WHERE \n      (\n        (NULLIF($1, '')::bigint IS NOT NULL AND p.product_id = NULLIF($1, '')::bigint)\n        OR\n        (NULLIF($2, '') IS NOT NULL AND p.nombre_producto ILIKE '%' || TRIM($2) || '%')\n      )\n      AND (\n        NULLIF($3, '')::bigint IS NULL \n        OR p.variation_id = NULLIF($3, '')::bigint\n      )\n),\nescalas_limpias AS (\n    -- 2. Eliminamos los triplicados guardados en la tabla tiers_NewTable para un mismo product_id\n    SELECT DISTINCT ON (p.product_id, t.cantidad_desde)\n        p.product_id,\n        t.etiqueta,\n        t.cantidad_desde,\n        t.cantidad_hasta,\n        t.precio_unitario,\n        MIN(t.cantidad_desde) FILTER (WHERE t.cantidad_desde > 1) OVER (PARTITION BY p.product_id) AS cantidad_minima_requerida\n    FROM productos_NewTable p\n    JOIN tiers_NewTable t ON t.producto_id = p.id\n    ORDER BY p.product_id, t.cantidad_desde ASC, t.id ASC\n),\nescalas_por_variacion AS (\n    -- 3. Le asignamos este set limpio de escalas a CADA UNA de las variantes encontradas\n    SELECT \n        pf.sku,\n        pf.product_id,\n        pf.variation_id,\n        pf.nombre_producto,\n        pf.nombre_variante,\n        pf.precio_base,\n        el.etiqueta AS tier_etiqueta,\n        el.cantidad_desde,\n        el.cantidad_hasta,\n        el.precio_unitario,\n        COALESCE(el.cantidad_minima_requerida, el.cantidad_desde) AS cantidad_minima_requerida\n    FROM productos_filtrados pf\n    JOIN escalas_limpias el ON el.product_id = pf.product_id\n),\nescalas_calculadas AS (\n    SELECT \n        sku,\n        product_id,\n        variation_id,\n        nombre_producto,\n        nombre_variante,\n        precio_base,\n        tier_etiqueta,\n        cantidad_desde,\n        cantidad_hasta,\n        precio_unitario,\n        cantidad_minima_requerida,\n\n        ROW_NUMBER() OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS orden_escala,\n\n        LEAD(tier_etiqueta) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_tier_etiqueta,\n\n        LEAD(cantidad_desde) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_cantidad_desde,\n\n        LEAD(cantidad_hasta) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_cantidad_hasta,\n\n        LEAD(precio_unitario) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_precio_unitario,\n\n        CASE \n            WHEN NULLIF($4, '')::integer IS NOT NULL \n                 AND $4::integer >= cantidad_desde \n                 AND ($4::integer <= cantidad_hasta OR cantidad_hasta IS NULL)\n            THEN TRUE \n            ELSE FALSE \n        END AS es_escala_actual\n\n    FROM escalas_por_variacion\n)\n\nSELECT \n    sku,\n    product_id,\n    variation_id,\n    nombre_producto,\n    nombre_variante,\n    precio_base,\n    cantidad_minima_requerida,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_tier_etiqueta\n        ELSE tier_etiqueta \n    END AS tier_etiqueta,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_cantidad_desde\n        ELSE cantidad_desde \n    END AS cantidad_desde,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_cantidad_hasta\n        ELSE cantidad_hasta \n    END AS cantidad_hasta,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_precio_unitario\n        ELSE precio_unitario \n    END AS precio_unitario,\n\n    -- PRECIO TOTAL: Si la cantidad pedida es menor que la mínima requerida, devuelve NULL\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL THEN\n            CASE \n                WHEN es_escala_actual AND orden_escala = 1 THEN NULL\n                WHEN $4::integer < cantidad_minima_requerida THEN NULL\n                ELSE ($4::numeric * precio_unitario)\n            END\n        ELSE NULL \n    END AS precio_total,\n\n    -- ACLARACIÓN DE PRECIO ACTUALIZADA\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND (es_escala_actual AND orden_escala = 1 OR $4::integer < cantidad_minima_requerida) THEN \n            'Aviso: El precio unitario mostrado corresponde a la compra mínima de ' || cantidad_minima_requerida || ' unidades. Comprar menos de esa cantidad cambia el precio unitario y se coordina directamente con ventas.'\n        ELSE NULL \n    END AS aclaracion_precio\n\nFROM escalas_calculadas\nWHERE \n    (NULLIF($4, '')::integer IS NULL AND orden_escala > 1)\n    OR (NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual = TRUE)\n\nORDER BY product_id, variation_id ASC, cantidad_desde ASC;",
+        "options": {
+          "queryReplacement": "={{ [\n  $json.product_id ?? null,\n  $json.nombre_producto ?? $json.busqueda ?? null,\n  $json.variation_id ?? null,\n  $json.cantidad ?? null\n] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        400,
+        0
+      ],
+      "id": "07353d8a-9622-4c25-9404-1c81e433a011",
+      "name": "Execute a SQL query",
+      "alwaysOutputData": true,
+      "executeOnce": false,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f2d6f497-690b-45f1-a6b2-0b5cb200bcb7",
+              "name": "Producto",
+              "value": "={{ $('Execute a SQL query').item.json.nombre_producto }}",
+              "type": "string"
+            },
+            {
+              "id": "73007162-74fd-429d-9e32-e28d05c14594",
+              "name": "Cantidad",
+              "value": "={{ $json.producto.cantidad }}",
+              "type": "string"
+            },
+            {
+              "id": "791b83fc-2ff0-4c1c-b081-467854faaa2d",
+              "name": "Precio Unitario",
+              "value": "={{ $('Execute a SQL query').item.json.precio_unitario.toNumber() }}",
+              "type": "string"
+            },
+            {
+              "id": "2825a318-a59b-41e5-b366-8692e077d5eb",
+              "name": "Total",
+              "value": "={{ $('Execute a SQL query').item.json.precio_total?.toNumber() + ' + IVA' && ''}}",
+              "type": "string"
+            },
+            {
+              "id": "6fdb577f-cc06-4f1f-ad7a-bae95f8cfd5e",
+              "name": "Aclaracion",
+              "value": "={{ $json.producto.aclaracion }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2080,
+        240
+      ],
+      "id": "1e4ff33e-f093-4b25-8b8f-b0f846bf40f7",
+      "name": "Respuesta"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "654580c2-80bd-4ae5-98c1-e1541726be44",
+              "name": "Error",
+              "value": "Lo siento no encontré el producto que mencionas",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1584,
+        -192
+      ],
+      "id": "e7525fc0-fd2c-4482-b6b2-56f8931bea3e",
+      "name": "Error no eonctro producto"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\nconst productId = input.product_id || null;\n\n// Si existe product_id, anulamos el nombre para priorizar la búsqueda exacta por ID\nconst nombreProducto = productId ? null : (input.nombre_producto || input.busqueda || null);\n\n// 1. Validar que al menos venga un criterio\nif (!productId && !nombreProducto) {\n  return [{\n    json: {\n      error: true,\n      mensaje: \"Debes proporcionar al menos un 'product_id' o un 'nombre_producto' para realizar la búsqueda.\"\n    }\n  }];\n}\n\n// 2. Normalizar datos\nreturn [{\n  json: {\n    product_id: productId,\n    nombre_producto: nombreProducto,\n    variation_id: input.variation_id || null,\n    cantidad: input.cantidad || null\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "a171daf9-f64f-461a-9212-ff5dd0693e53",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "aef9e101-d2ac-4e6f-ba68-da21ae049a2a",
+              "leftValue": "={{ $json.total_coincidencias }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "7f4acb2f-87ed-4482-940c-496fbc910487",
+              "leftValue": "={{ $('When Executed by Another Workflow').first().json.cantidad }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        96
+      ],
+      "id": "6f11355c-0545-4070-8c65-3bac8b6734be",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f2d6f497-690b-45f1-a6b2-0b5cb200bcb7",
+              "name": "Producto",
+              "value": "={{ $json.producto }}",
+              "type": "string"
+            },
+            {
+              "id": "c7ea7ada-6ac2-46a4-a1ba-f882b2f6df0d",
+              "name": "Escalas",
+              "value": "={{ $json.escalas }}",
+              "type": "array"
+            },
+            {
+              "id": "a3f06588-d3af-4252-9879-f7c01c43ad3b",
+              "name": "Aclaracion",
+              "value": "={{ $json.mensaje + ' Aclara que el precio no contiene IVA'}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        48
+      ],
+      "id": "9932e446-826e-415a-905e-f5ec3790fbf1",
+      "name": "Respuesta sin especificar cantidad"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// 1. Caso: Sin resultados\nif (!items.length || !items[0].json.product_id) {\n  return [{\n    json: {\n      encontrado: false,\n      tipo_respuesta: \"sin_resultados\",\n      mensaje: \"No se encontraron productos que coincidan con el término de búsqueda.\"\n    }\n  }];\n}\n\nconst redondear = (val) => val != null && val !== '' ? Number(Number(val).toFixed(2)) : null;\n\n// 2. Agrupar filas por combinación de product_id + variation_id\nconst productosMap = {};\n\nfor (const item of items) {\n  const data = item.json;\n  const key = data.variation_id ? `${data.product_id}_${data.variation_id}` : `${data.product_id}`;\n\n  if (!productosMap[key]) {\n    productosMap[key] = {\n      product_id: data.product_id,\n      variation_id: data.variation_id,\n      producto: data.nombre_producto,\n      variante: data.nombre_variante || data.nombre_producto, // Toma el nombre/atributo de la variante\n      sku: data.sku,\n      escalas: []\n    };\n  }\n\n  const unitarioRedondeado = redondear(data.precio_unitario);\n  const cantidadDesde = Number(data.cantidad_desde);\n  const cantidadSolicitada = data.cantidad_solicitada != null && data.cantidad_solicitada !== '' \n    ? Number(data.cantidad_solicitada) \n    : null;\n  const cantidadMinima = data.cantidad_minima_requerida ? Number(data.cantidad_minima_requerida) : cantidadDesde;\n\n  // Evaluamos si la cantidad solicitada existe y es menor a la compra mínima\n  const esMenorAlMinimo = cantidadSolicitada !== null && cantidadSolicitada > 0 && cantidadSolicitada < cantidadMinima;\n\n  // Construcción del objeto de escala\n  const escalaObj = {\n    cantidad: cantidadDesde > 1 ? `Más de ${cantidadDesde} unidades` : \"1 unidad\",\n    precio_unitario: unitarioRedondeado !== null ? `${unitarioRedondeado} + IVA` : null\n  };\n\n  if (esMenorAlMinimo) {\n    // Si la cantidad es menor a la mínima: NO se calcula el total\n    escalaObj.precio_total = null;\n    escalaObj.aclaracion = `La compra mínima es de ${cantidadMinima} unidades. Para compras menores a esa cantidad, se deriva con el equipo de ventas.`;\n  } else {\n    // Tomamos la aclaración generada en SQL si existe (ej. avisos de escala)\n    if (data.aclaracion_precio) {\n      escalaObj.aclaracion = data.aclaracion_precio;\n    }\n\n    // Calculamos el total solo si no está por debajo de la compra mínima\n    if (data.precio_total !== null && data.precio_total !== undefined) {\n      const totalRedondeado = redondear(data.precio_total);\n      escalaObj.precio_total = totalRedondeado !== null ? `${totalRedondeado} + IVA` : null;\n    }\n  }\n\n  productosMap[key].escalas.push(escalaObj);\n}\n\n// 3. Aplanar: Si hay solo 1 escala, inyectamos los campos directo en el producto\nconst listaProductos = Object.values(productosMap).map(p => {\n  if (p.escalas.length === 1) {\n    const escalaUnica = p.escalas[0];\n    const { escalas, ...productoBase } = p;\n    \n    return {\n      ...productoBase,\n      ...escalaUnica // Inyecta directamente: cantidad, precio_unitario, aclaracion, precio_total\n    };\n  }\n  return p;\n});\n\n// 4. Evaluar cantidad de coincidencias\n\n// Caso A: Coincidencia única\nif (listaProductos.length === 1) {\n  return [{\n    json: {\n      encontrado: true,\n      tipo_respuesta: \"producto_unico\",\n      total_coincidencias: 1,\n      producto: listaProductos[0]\n    }\n  }];\n}\n\n// Caso B: Múltiples coincidencias (Pocas: 2 a 5)\nif (listaProductos.length <= 5) {\n  return [{\n    json: {\n      encontrado: true,\n      tipo_respuesta: \"multiples_opciones\",\n      total_coincidencias: listaProductos.length,\n      instruccion_bot: \"Muestra la lista de opciones encontradas al usuario para que elija o especifique cuál desea.\",\n      productos: listaProductos\n    }\n  }];\n}\n\n// Caso C: Demasiadas coincidencias (> 5)\nreturn [{\n  json: {\n    encontrado: true,\n    tipo_respuesta: \"demasiados_resultados\",\n    total_coincidencias: listaProductos.length,\n    instruccion_bot: \"Se encontraron muchos productos. Pídele al cliente que sea más específico con el nombre o modelo.\",\n    opciones_sugeridas: listaProductos.slice(0, 5).map(p => ({\n      product_id: p.product_id,\n      variation_id: p.variation_id,\n      producto: p.producto,\n      variante: p.variante // Incluye el nombre de la variante en las sugerencias reducidas\n    }))\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "ba207aba-bd4e-4a30-ab76-1647ff4ec4ab",
+      "name": "Code2",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0978e821-f24f-46e1-ab3e-5b746220b0e1",
+              "name": "Respuesta",
+              "value": "Se encontraron demasiadas coincidencias, necesito que seas mas especifico",
+              "type": "string"
+            },
+            {
+              "id": "fdc8978f-469f-4e56-abc1-1e7f740758fb",
+              "name": "Opciones sugeridas",
+              "value": "={{ $json.opciones_sugeridas }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1168,
+        288
+      ],
+      "id": "abf9b966-5eec-4515-9c9a-ed6a46006898",
+      "name": "Respuesta demasiadas coincidencias"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e885702c-3875-438a-b78a-da7eb9b51b95",
+              "name": "instruccion_bot",
+              "value": "={{ $json.instruccion_bot + ' Aclara al usuario que el precio brindado no contiene IVA'}}",
+              "type": "string"
+            },
+            {
+              "id": "aeb21be4-3241-42be-9856-5071ae432687",
+              "name": "productos",
+              "value": "={{ $json.productos }}",
+              "type": "array"
+            },
+            {
+              "id": "2c79cb9b-5370-419d-b825-2d5764c08c38",
+              "name": "total_coincidencias",
+              "value": "={{ $json.total_coincidencias }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        240
+      ],
+      "id": "3769c213-916c-46ce-b72a-03ff85852da2",
+      "name": "Respuesta multiples opciones"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e84d21d4-381a-42a9-b783-461a4586a562",
+              "name": "Respuesta",
+              "value": "Necesito que especifiques la cantidad o un producto mas especifico",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1696,
+        432
+      ],
+      "id": "dae6ffdc-d798-477b-93e7-571fb0ed29ea",
+      "name": "Respuesta multiples opciones sin cant especifica"
+    },
+    {
+      "parameters": {
+        "jsCode": "const productoInfo = $input.first().json.producto;\n\n// Función helper para limpiar y redondear precios\nconst limpiarYRedondear = (val) => {\n  if (val == null || val === '') return null;\n  \n  if (typeof val === 'number' && !isNaN(val)) {\n    return Number(val.toFixed(2));\n  }\n  \n  const str = String(val).replace(',', '.');\n  const match = str.match(/-?\\d+(\\.\\d+)?/);\n  \n  if (match) {\n    const num = Number(match[0]);\n    return !isNaN(num) ? Number(num.toFixed(2)) : null;\n  }\n  \n  return null;\n};\n\n// Mapeamos las escalas\nconst escalas = (productoInfo.escalas || []).map(item => {\n  const precioUnitario = limpiarYRedondear(item.precio_unitario);\n  const precioTotal = item.precio_total !== undefined\n    ? limpiarYRedondear(item.precio_total)\n    : null;\n\n  const escalaObj = {\n    cantidad: item.cantidad || \"1 unidad\",\n    precio_unitario: precioUnitario !== null\n      ? `${precioUnitario} + IVA`\n      : (item.precio_unitario || \"Consultar\")\n  };\n\n  // Mantener la aclaración comercial de la escala\n  if (item.aclaracion) {\n    escalaObj.aclaracion = item.aclaracion;\n  }\n\n  if (precioTotal !== null) {\n    escalaObj.precio_total = `${precioTotal} + IVA`;\n  }\n\n  return escalaObj;\n});\n\n// Retornamos el objeto limpio para el Bot\nreturn [{\n  json: {\n    producto: productoInfo.producto || null,\n    sku: productoInfo.sku || null,\n    product_id: productoInfo.product_id || null,\n    variation_id: productoInfo.variation_id || null,\n    mensaje: \"No se especificó cantidad. Se adjunta la tabla completa de precios por volumen.\",\n    escalas: escalas\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        48
+      ],
+      "id": "7d31b559-521e-4ae2-80c7-b9f3c8380b1f",
+      "name": "Formatear Escalas de Precios"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "00513958-7ba7-47d8-8077-a6be9a28e97d",
+              "leftValue": "={{ $json.tipo_respuesta }}",
+              "rightValue": "demasiados_resultados",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        976,
+        112
+      ],
+      "id": "fda0b0cd-3a81-4d5b-83cd-dcb3a40bc0f8",
+      "name": "¿Pocos resultados?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "84200a49-de9c-4479-9773-9ba64c55b0f9",
+              "leftValue": "={{ $json.encontrado }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        0
+      ],
+      "id": "5dbe7690-dd0e-4d18-aa99-942b5bdef8a2",
+      "name": "¿Existe producto?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5c3c03fe-80a2-4fb4-8a34-28dfea60ccda",
+              "leftValue": "={{ $json.tipo_respuesta }}",
+              "rightValue": "multiples_opciones",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        64
+      ],
+      "id": "4b1ae5b2-41d4-4275-b5f5-334bcd4c589a",
+      "name": "Mas de una opcion?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\n// 1. Caso: Sin resultados\nif (!items.length || !items[0].json.product_id) {\n  return [{\n    json: {\n      encontrado: false,\n      tipo_respuesta: \"sin_resultados\",\n      mensaje: \"No se encontraron productos que coincidan con el término de búsqueda.\"\n    }\n  }];\n}\n\nconst redondear = (val) => val != null && val !== '' ? Number(Number(val).toFixed(2)) : null;\n\n// 2. Agrupar filas por combinación de product_id + variation_id\nconst productosMap = {};\n\nfor (const item of items) {\n  const data = item.json;\n  const key = data.variation_id ? `${data.product_id}_${data.variation_id}` : `${data.product_id}`;\n\n  if (!productosMap[key]) {\n    productosMap[key] = {\n      product_id: data.product_id,\n      variation_id: data.variation_id,\n      producto: data.nombre_producto,\n      sku: data.sku,\n      escalas: []\n    };\n  }\n\n  const unitarioRedondeado = redondear(data.precio_unitario);\n  const cantidadDesde = Number(data.cantidad_desde);\n  const cantidadSolicitada = data.cantidad_solicitada != null && data.cantidad_solicitada !== '' \n    ? Number(data.cantidad_solicitada) \n    : null;\n  const cantidadMinima = data.cantidad_minima_requerida ? Number(data.cantidad_minima_requerida) : cantidadDesde;\n\n  // Evaluamos si la cantidad solicitada existe y es menor a la compra mínima\n  const esMenorAlMinimo = cantidadSolicitada !== null && cantidadSolicitada > 0 && cantidadSolicitada < cantidadMinima;\n\n  // Construcción del objeto de escala\n  const escalaObj = {\n    cantidad: cantidadDesde > 1 ? `Más de ${cantidadDesde} unidades` : \"1 unidad\",\n    precio_unitario: unitarioRedondeado !== null ? `${unitarioRedondeado} + IVA` : null\n  };\n\n  if (esMenorAlMinimo) {\n    // Si la cantidad es menor a la mínima: NO se calcula el total\n    escalaObj.precio_total = null;\n    escalaObj.aclaracion = `La compra mínima es de ${cantidadMinima} unidades. Para compras menores a esa cantidad, se deriva con el equipo de ventas.`;\n  } else {\n    // Tomamos la aclaración generada en SQL si existe (ej. avisos de escala)\n    if (data.aclaracion_precio) {\n      escalaObj.aclaracion = data.aclaracion_precio;\n    }\n\n    // Calculamos el total solo si no está por debajo de la compra mínima\n    if (data.precio_total !== null && data.precio_total !== undefined) {\n      const totalRedondeado = redondear(data.precio_total);\n      escalaObj.precio_total = totalRedondeado !== null ? `${totalRedondeado} + IVA` : null;\n    }\n  }\n\n  productosMap[key].escalas.push(escalaObj);\n}\n\n// 3. Aplanar: Si hay solo 1 escala, inyectamos los campos directo en el producto\nconst listaProductos = Object.values(productosMap).map(p => {\n  if (p.escalas.length === 1) {\n    const escalaUnica = p.escalas[0];\n    const { escalas, ...productoBase } = p;\n    \n    return {\n      ...productoBase,\n      ...escalaUnica // Inyecta directamente: cantidad, precio_unitario, aclaracion, precio_total\n    };\n  }\n  return p;\n});\n\n// 4. Evaluar cantidad de coincidencias\n\n// Caso A: Coincidencia única\nif (listaProductos.length === 1) {\n  return [{\n    json: {\n      encontrado: true,\n      tipo_respuesta: \"producto_unico\",\n      total_coincidencias: 1,\n      producto: listaProductos[0]\n    }\n  }];\n}\n\n// Caso B: Múltiples coincidencias (Pocas: 2 a 5)\nif (listaProductos.length <= 5) {\n  return [{\n    json: {\n      encontrado: true,\n      tipo_respuesta: \"multiples_opciones\",\n      total_coincidencias: listaProductos.length,\n      instruccion_bot: \"Muestra la lista de opciones encontradas al usuario para que elija o especifique cuál desea.\",\n      productos: listaProductos\n    }\n  }];\n}\n\n// Caso C: Demasiadas coincidencias (> 5)\nreturn [{\n  json: {\n    encontrado: true,\n    tipo_respuesta: \"demasiados_resultados\",\n    total_coincidencias: listaProductos.length,\n    instruccion_bot: \"Se encontraron muchos productos. Pídele al cliente que sea más específico con el nombre o modelo.\",\n    opciones_sugeridas: listaProductos.slice(0, 5).map(p => ({\n      product_id: p.product_id,\n      variation_id: p.variation_id,\n      producto: p.producto\n    }))\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        384
+      ],
+      "id": "9fda7abe-c252-4503-9c4a-c0d7beaaa100",
+      "name": "Code3",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH productos_filtrados AS (\n    -- 1. Buscamos todas las variaciones reales existentes para ese product_id o nombre\n    SELECT \n        p.id AS producto_db_id,\n        p.sku,\n        p.product_id,\n        p.variation_id,\n        p.nombre_producto,\n        p.precio_base\n    FROM productos_NewTable p\n    WHERE \n      (\n        (NULLIF($1, '')::bigint IS NOT NULL AND p.product_id = NULLIF($1, '')::bigint)\n        OR\n        (NULLIF($2, '') IS NOT NULL AND p.nombre_producto ILIKE '%' || TRIM($2) || '%')\n      )\n      AND (\n        NULLIF($3, '')::bigint IS NULL \n        OR p.variation_id = NULLIF($3, '')::bigint\n      )\n),\nescalas_limpias AS (\n    -- 2. Eliminamos los triplicados guardados en la tabla tiers_NewTable para un mismo product_id\n    SELECT DISTINCT ON (p.product_id, t.cantidad_desde)\n        p.product_id,\n        t.etiqueta,\n        t.cantidad_desde,\n        t.cantidad_hasta,\n        t.precio_unitario\n    FROM productos_NewTable p\n    JOIN tiers_NewTable t ON t.producto_id = p.id\n    ORDER BY p.product_id, t.cantidad_desde ASC, t.id ASC\n),\nescalas_por_variacion AS (\n    -- 3. Le asignamos este set limpio de escalas a CADA UNA de las variantes encontradas\n    SELECT \n        pf.sku,\n        pf.product_id,\n        pf.variation_id, -- Conserva el variation_id propio de cada variante (37783, 37784, 37785)\n        pf.nombre_producto,\n        pf.precio_base,\n        el.etiqueta AS tier_etiqueta,\n        el.cantidad_desde,\n        el.cantidad_hasta,\n        el.precio_unitario\n    FROM productos_filtrados pf\n    JOIN escalas_limpias el ON el.product_id = pf.product_id\n),\nescalas_calculadas AS (\n    SELECT \n        sku,\n        product_id,\n        variation_id,\n        nombre_producto,\n        precio_base,\n        tier_etiqueta,\n        cantidad_desde,\n        cantidad_hasta,\n        precio_unitario,\n\n        ROW_NUMBER() OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS orden_escala,\n\n        LEAD(tier_etiqueta) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_tier_etiqueta,\n\n        LEAD(cantidad_desde) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_cantidad_desde,\n\n        LEAD(cantidad_hasta) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_cantidad_hasta,\n\n        LEAD(precio_unitario) OVER (\n            PARTITION BY product_id, variation_id \n            ORDER BY cantidad_desde ASC\n        ) AS sig_precio_unitario,\n\n        CASE \n            WHEN NULLIF($4, '')::integer IS NOT NULL \n                 AND $4::integer >= cantidad_desde \n                 AND ($4::integer <= cantidad_hasta OR cantidad_hasta IS NULL)\n            THEN TRUE \n            ELSE FALSE \n        END AS es_escala_actual\n\n    FROM escalas_por_variacion\n)\n\nSELECT \n    sku,\n    product_id,\n    variation_id,\n    nombre_producto,\n    precio_base,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_tier_etiqueta\n        ELSE tier_etiqueta \n    END AS tier_etiqueta,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_cantidad_desde\n        ELSE cantidad_desde \n    END AS cantidad_desde,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_cantidad_hasta\n        ELSE cantidad_hasta \n    END AS cantidad_hasta,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN sig_precio_unitario\n        ELSE precio_unitario \n    END AS precio_unitario,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL THEN\n            CASE \n                WHEN es_escala_actual AND orden_escala = 1 THEN ($4::numeric * sig_precio_unitario)\n                ELSE ($4::numeric * precio_unitario)\n            END\n        ELSE NULL \n    END AS precio_total,\n\n    CASE \n        WHEN NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual AND orden_escala = 1 THEN \n            'Aviso: La cantidad mínima es de ' || sig_cantidad_desde || ' unidades. Comprar menos incrementa el precio unitario drásticamente.'\n        ELSE NULL \n    END AS aclaracion_precio\n\nFROM escalas_calculadas\nWHERE \n    (NULLIF($4, '')::integer IS NULL AND orden_escala > 1)\n    OR (NULLIF($4, '')::integer IS NOT NULL AND es_escala_actual = TRUE)\n\nORDER BY product_id, variation_id ASC, cantidad_desde ASC;",
+        "options": {
+          "queryReplacement": "={{ [\n  $json.product_id ?? null,\n  $json.nombre_producto ?? $json.busqueda ?? null,\n  $json.variation_id ?? null,\n  $json.cantidad ?? null\n] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        656,
+        560
+      ],
+      "id": "345f65f1-4aaf-4cd4-973f-b0cfe98d30a4",
+      "name": "Execute a SQL query1",
+      "alwaysOutputData": true,
+      "executeOnce": false,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Formatear Escalas de Precios",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "¿Existe producto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear Escalas de Precios": {
+      "main": [
+        [
+          {
+            "node": "Respuesta sin especificar cantidad",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Pocos resultados?": {
+      "main": [
+        [
+          {
+            "node": "Mas de una opcion?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta demasiadas coincidencias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Existe producto?": {
+      "main": [
+        [
+          {
+            "node": "Error no eonctro producto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Pocos resultados?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mas de una opcion?": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respuesta multiples opciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

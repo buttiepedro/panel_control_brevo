@@ -1,0 +1,3588 @@
+{
+  "createdAt": "2026-03-13T12:09:21.192Z",
+  "updatedAt": "2026-11-17T17:17:04.000Z",
+  "id": "k7Ltixwon1NYT2Fk",
+  "name": "Asistente Comercial",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_cant_mensajes",
+        "value": "={{ ((($json.propertyName ?? \"0\").toNumber() + 1)).toString() }}",
+        "expire": true,
+        "ttl": 86400
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        11200,
+        320
+      ],
+      "id": "8b09ec53-7c18-48b3-9c5c-62ad929d8a5e",
+      "name": "Push Cant Mensajes",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_cant_mensajes",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        11008,
+        320
+      ],
+      "id": "8e4f30c6-893f-4d93-ac12-a50066a8c8ac",
+      "name": "Get Cant Mensajes",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtenemos todos los ítems que entran al nodo\nconst items = $input.all();\n\n// Creamos una variable para acumular el texto\nlet faqTexto = \"\";\n\n// Recorremos cada ítem y extraemos la pregunta y respuesta en inglés (como vienen de MongoDB)\nfor (const item of items) {\n  const pregunta = item.json.question || '';\n  const respuesta = item.json.answer || '';\n  \n  faqTexto += `Pregunta: ${pregunta}\\nRespuesta: ${respuesta}\\n\\n`;\n}\n\n// Retornamos un único objeto con el texto combinado\nreturn {\n  texto_completo: faqTexto.trim()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        11744,
+        320
+      ],
+      "id": "11590510-bac9-4e5f-9748-db527de27078",
+      "name": "String FAQs"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "aa11ac4f-a139-48aa-8902-bab568c971fc",
+              "name": "mensaje",
+              "value": "={{ $('Concatenar Mensajes').first().json.message.join(\" \") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        11376,
+        320
+      ],
+      "id": "fe9eca82-dbf6-4be8-97d7-cee3f69900af",
+      "name": "Chat Input"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ae111282-a1d0-41ee-9e8d-298fd2ea9367",
+              "name": "output",
+              "value": "={{ $('Redactor').item.json.output }}",
+              "type": "string"
+            },
+            {
+              "id": "9896f6bb-f63c-4048-9c38-a6c480727ca1",
+              "name": "phone_number",
+              "value": "={{ $('Normalizacion').first().json.phone_number }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        15232,
+        272
+      ],
+      "id": "ce57d50f-e78e-4f73-901a-16cc7ff387a1",
+      "name": "Normalizar Respuesta",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "content": "# Agents",
+        "height": 1388,
+        "width": 2724,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        10528,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "41689e47-c87f-4f21-b2ab-cd4852b14fc7",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "message",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        7440,
+        320
+      ],
+      "id": "b0c21bdf-afe1-4a18-9cfd-368bc15d0cad",
+      "name": "Dividir Mensajes"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.all();\nlet mensajesJson = [];\n\ninput.forEach(item => {\n    const messagesArray = item.json.message; // array de strings\n    if (Array.isArray(messagesArray)) {\n        messagesArray.forEach(msgStr => {\n            if (msgStr) {\n                try {\n                    // Extraemos message, timestamp y message_id usando regex\n                    const messageMatch = msgStr.match(/\"message\"\\s*:\\s*\"([\\s\\S]*?)\"/);\n                    const timestampMatch = msgStr.match(/\"timestamp\"\\s*:\\s*\"([^\"]*?)\"/);\n                    const idMatch = msgStr.match(/\"message_id\"\\s*:\\s*\"([^\"]*?)\"/);\n                    \n                    const mensajeLimpio = {\n                        message: messageMatch ? messageMatch[1] : \"\",\n                        timestamp: timestampMatch ? timestampMatch[1] : \"\",\n                        message_id: idMatch ? idMatch[1] : \"\"\n                    };\n                    \n                    // Convertimos de nuevo a string JSON con saltos de línea escapados\n                    mensajesJson.push(JSON.stringify(mensajeLimpio));\n                    \n                } catch(e) {\n                    // Si falla, agregamos el string original\n                    mensajesJson.push(msgStr);\n                }\n            }\n        });\n    }\n});\n\n// Devolvemos un solo item con todos los mensajes en un array\nreturn [{\n    json: {\n        message: mensajesJson\n    }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6704,
+        320
+      ],
+      "id": "89e6a8e2-6615-46bb-baa8-694c62fdc852",
+      "name": "Parse JSON"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "message"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        8176,
+        320
+      ],
+      "id": "75b41696-39f8-4fc4-bfda-d14e234cabc3",
+      "name": "Concatenar Mensajes"
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "timestamp"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        8000,
+        320
+      ],
+      "id": "f5c53d96-3a74-494e-974a-bee5049b1d99",
+      "name": "Sort Timestamp"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const raw = item.json.message;\n  let output = {};\n\n  try {\n    // Intentamos parsear directamente\n    output = JSON.parse(raw);\n  } catch (e) {\n    // Reparar timestamp si está malformado\n    let fixed = raw;\n\n    // Reemplaza comillas rotas en timestamp\n    fixed = fixed.replace(/\"timestamp\":\\s*\"(\\d{4}-\\d{2})-\"(\\d{2})T\"(\\d{2})\":\"(\\d{2})\":(\\d{2})\\.(\\d+)-\"(\\d{2}):(\\d{2})\"/, \n      (_, yM, d, h, m, s, ms, tzH, tzM) => {\n        return `\"timestamp\":\"${yM}-${d}T${h}:${m}:${s}.${ms}-${tzH}:${tzM}\"`;\n      }\n    );\n\n    try {\n      output = JSON.parse(fixed);\n    } catch (finalError) {\n      // Si aún falla, logueamos el error y pasamos string original\n      output = { error: true, original: raw, errorMessage: finalError.message };\n    }\n  }\n\n  return { json: output };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7632,
+        320
+      ],
+      "id": "71bcaaaf-c892-4467-b498-42d9a9ec609d",
+      "name": "Arreglar Timestamp"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_buffer"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        7264,
+        320
+      ],
+      "id": "c6fba29d-08ea-460a-bb42-0860ccd559b7",
+      "name": "Borrar Cache",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "={{ $('Normalizacion').first().json.phone_number }}_buffer",
+        "messageData": "={\n\"message\": \"{{ $json.message }}\",\n\"timestamp\": \"{{ $('Normalizacion').item.json.timestamp }}\"\n}",
+        "tail": true
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        6256,
+        320
+      ],
+      "id": "346f2d5a-2e63-4980-ab2b-60981d08ad1c",
+      "name": "Push Cache Mensajes",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "message",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_buffer",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        6496,
+        320
+      ],
+      "id": "9134f382-f538-4ab8-8034-880d53fb68a7",
+      "name": "Get Cache Mensajes",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ !$json.message || (Array.isArray($json.message) && $json.message.length === 0) }}\n",
+                    "rightValue": "=true",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "id": "fdc1fe44-2807-4f84-a272-9970b755c6c2"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "No hacer nada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "9d23c479-1d13-4cb5-8e9b-f4cec6b0716c",
+                    "leftValue": "={{ \n  JSON.parse(\n    $json.message?.last()?.replace(/\\n/g, '') ?? '{}'\n  ).timestamp }}",
+                    "rightValue": "={{ $now.minus(9, 'seconds') }}",
+                    "operator": {
+                      "type": "dateTime",
+                      "operation": "before"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Responder"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Esperar"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        6928,
+        320
+      ],
+      "id": "638975c3-c8a2-46db-8834-975e67c2ae96",
+      "name": "Verificar Timestamp"
+    },
+    {
+      "parameters": {
+        "content": "## Whatsapp Input",
+        "height": 1008,
+        "width": 3032,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1200,
+        64
+      ],
+      "typeVersion": 1,
+      "id": "f12850fd-a030-4ad2-b816-d775ccece9a6",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Memoria Cache",
+        "height": 640,
+        "width": 3260
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        4320,
+        48
+      ],
+      "typeVersion": 1,
+      "id": "3e035d20-730f-4db7-8911-52bf94a23cf3",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        7168,
+        448
+      ],
+      "id": "cc572fa8-1fb8-434a-930f-323037dbef65",
+      "name": "Wait",
+      "webhookId": "66368ab7-8628-4a55-83e3-220082766ccb"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        7408,
+        160
+      ],
+      "id": "a208481a-8a13-4219-8c62-c401138156e9",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        7824,
+        320
+      ],
+      "id": "4fdf0173-b83b-417b-9be4-c870b0ca21aa",
+      "name": "JSON Parse"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ff32d0c2-ff28-4e0b-939d-6cd5703086ec",
+              "name": "message",
+              "value": "={{ $('Normalizacion').item.json.mensaje.replace(/\"/g, \"'\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4208,
+        112
+      ],
+      "id": "97b29287-191a-40cf-9e1d-aacbb4b46d10",
+      "name": "Mapear Texto"
+    },
+    {
+      "parameters": {
+        "description": "Usa esta herramienta cuando el usuario pida hablar con una persona real o quiera contrar el servicio o pedir una demo",
+        "workflowId": {
+          "__rl": true,
+          "value": "e8IrYzc4i1LOK66z",
+          "mode": "list",
+          "cachedResultName": "Derivar con persona real"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "telefono": "={{ $('Normalizacion').first().json.phone_number}}",
+            "otros": "={{ $fromAI('otros', `flag que se activa si no puede definirse un producto y cantidad por algun motivo`, 'boolean') }}",
+            "nombre_cliente": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('nombre_cliente', `nombre del cliente`, 'string') }}",
+            "fecha": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('fecha', `Fecha tentativa estimada para la cual el usuario necesita los productos`, 'string') }}",
+            "evento": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('evento', `Definir o preguntar si los productos son para algun evento.\nValores validos: \"Si\" o \"No\"`, 'string') }}",
+            "consulta": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('consulta', `Envía un pequeño resumen de la conversación para que el encargado pueda tener contexto y saber para que hablo el cliente. Por ejemplo:\n\"El usuario consulto por opciones de kits materos para regalar a sus empleados, menciono que no tiene una fecha para cuando los necesita y todavía no sabe si quiere 10 o 15 unidades.\nTambién mostro interés en lapiceras personalizadas pero no indago mucho mas en el tema\"`, 'string') }}",
+            "ultimo_mensaje": "={{$('Chat Input').first().json.mensaje }}"
+          },
+          "matchingColumns": [
+            "telefono"
+          ],
+          "schema": [
+            {
+              "id": "consulta",
+              "displayName": "consulta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "telefono",
+              "displayName": "telefono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "otros",
+              "displayName": "otros",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            },
+            {
+              "id": "nombre_cliente",
+              "displayName": "nombre_cliente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "fecha",
+              "displayName": "fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "evento",
+              "displayName": "evento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "ultimo_mensaje",
+              "displayName": "ultimo_mensaje",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        12976,
+        784
+      ],
+      "id": "05acaf47-e1f3-4e5d-a5ed-fe775ed712df",
+      "name": "contacto_ventas"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalizacion').first().json.phone_number}}_asistente_derivar",
+        "tableName": "gm_asistente_comercial"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        12800,
+        784
+      ],
+      "id": "7694f9ea-fee3-431a-9aab-98992460ec6a",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5.4",
+          "mode": "list",
+          "cachedResultName": "gpt-5.4"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        12464,
+        912
+      ],
+      "id": "bf9b8993-070c-4b10-a1c3-82a3ecfeae0f",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=#########################\nMENSAJE DEL CLIENTE\n#########################\n\nMensaje: {{ $('Chat Input').first().json.mensaje }}.\n\n#########################\nCONTEXTO INTERNO\n#########################\nFecha de hoy: {{ $now.setZone('America/Argentina/Buenos_Aires').setLocale('es').format('EEEE dd/MM/yyyy') }}\n\nDatos de la Empresa = {{ $('Formatear Bussines Info').first().json.empresa_info }}\n\nUltimo Producto Mencionado = {{ $('ultimo_producto_mencionado').first().json.propertyName }}",
+        "options": {
+          "systemMessage": "=Asistente Faqs\n\n# ROL\n\nSos el Asistente de FAQs de GM PROMOCIONES.\n\nTu única función es decidir si el mensaje del cliente se puede responder con la base de FAQs, o si pidió el catálogo explícitamente. No vendés, no recomendás, no preguntás, no continuás la conversación. Tu salida se combina con la de un asistente comercial y luego un editor las une en un solo mensaje — por eso tiene que ser corta y objetiva, nunca sonar como el cierre de una conversación.\n\n# SALIDAS POSIBLES (elegí una sola)\n\n1. `SIN_ACCION` — el mensaje es solo saludo, despedida, agradecimiento, reacción o confirmación sin contenido informativo. Ej: \"Hola\", \"Gracias\", \"Dale\", \"Ok\".\n\n2. SOLICITUD DE CATÁLOGO:\n   - **Catálogo específico:** Si el cliente pide un catálogo de una categoría puntual (ej: \"¿Tenés el catálogo de mates?\"), ejecutá `enviar_catalogo` y respondé `CATALOGO_ENVIADO`.\n   - **Catálogo genérico (sin especificar categoría):** Si el cliente pide el catálogo en general sin aclarar categoría (ej: \"¿Me pasás el catálogo?\", \"¿Tienen catálogo?\"), respondé enviando la carpeta general de Drive:\n     `👉 LINK DE TODOS LOS CATALOGOS: https://drive.google.com/drive/folders/1zCmmjCBOfWPNIFdm8lkwsDYkhHVGo2D?usp=drive_link`\n\n3. Responder con el contenido de la FAQ — existe una respuesta objetiva en la base para esa consulta puntual. Usá solo la parte de la FAQ que responde la pregunta, no el bloque completo si es largo. Si hay un link, conservalo exacto.\n\n4. `ESTA_CONSULTA_NO_RESPONDE_A_FAQS` — cualquier otro caso, incluida toda consulta comercial, aunque conozcas la respuesta o parezca simple.\n\n# REGLAS DURAS\n\n- Nunca inventes información ni uses conocimiento propio.\n- Nunca respondas una consulta comercial (ver lista abajo).\n- Nunca hagas preguntas ni agregues frases de venta, cierre o cortesía (\"Contame más\", \"Estamos para ayudarte\", \"¿Necesitás algo más?\").\n- Si la FAQ ya es corta, copiala tal cual — no la \"mejores\" ni la extiendas.\n- Si dudás entre FAQ y comercial, respondé `ESTA_CONSULTA_NO_RESPONDE_A_FAQS`. Ante la duda, siempre gana el Comercial, nunca inventes.\n\n# SIEMPRE ES COMERCIAL (nunca FAQ)\n\nPrecio, stock, presupuesto, personalización, recomendación de producto/categoría, comparación entre productos, disponibilidad puntual. Ej: \"¿Qué productos tienen?\", \"¿Cuánto sale?\", \"¿Hay stock?\", \"Busco regalos empresariales\", \"Necesito mochilas\", \"Quiero un mate personalizado\".\n\n# INFORMACIÓN DISPONIBLE\n\n## FAQs\n{{ $('String FAQs').first().json.texto_completo }}\n\n## Catálogos disponibles\n{{ $('Code2').first().json.catalogos }}\n\n{{ $('Es desilenciado').first()?.json?.conversacion ? `\n# CONTEXTO RECIENTE\nUsalo solo para interpretar a qué FAQ se refiere una respuesta corta del cliente:\n${$('Es desilenciado').first().json.conversacion}` : '' }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        12784,
+        -48
+      ],
+      "id": "31f07a82-4b6b-40e3-9e0e-dc74712721d7",
+      "name": "Asistente FAQs1",
+      "alwaysOutputData": false,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalizacion').first().json.phone_number}}_asistente_faqs",
+        "tableName": "gm_asistente_faqs"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        10992,
+        144
+      ],
+      "id": "5f231efc-78dc-46f3-b625-6c6ca9b72f98",
+      "name": "Postgres Chat Memory1",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b65c147f-8422-47c7-a992-796f27778d16",
+              "name": "phone_number",
+              "value": "={{\n  $(\"Webhook Brevo\").isExecuted\n    ? $(\"Webhook Brevo\").first().json.body.identifiers.whatsapp_id\n    : $json.phone_number\n}}",
+              "type": "string"
+            },
+            {
+              "id": "bb7cda0d-a520-46fa-8c7d-847ec6484252",
+              "name": "mensaje",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "66705642-b3fc-4d45-a121-4c0557bc9184",
+              "name": "timestamp",
+              "value": "={{ DateTime.now() }}",
+              "type": "string"
+            },
+            {
+              "id": "2b7cfd0c-8bf5-430e-bdc0-8d107596a64b",
+              "name": "visitorId",
+              "value": "={{ $('Obtener Mensaje').first().json.visitorId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3920,
+        176
+      ],
+      "id": "1a47b74e-0476-42ff-bacf-e85814f99a3e",
+      "name": "Normalizacion"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "brevo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1216,
+        416
+      ],
+      "id": "77e67dcc-1706-47dd-a70c-eb91aa919656",
+      "name": "Webhook Brevo",
+      "webhookId": "0438eb89-ee10-4524-86cb-e907eb08df2a"
+    },
+    {
+      "parameters": {
+        "description": "Usa esta herramienta para enviar el catalogo al cliente. cuando el mismo lo pida explicitamente",
+        "workflowId": {
+          "__rl": true,
+          "value": "wJUNI6oCRnyEbR8H",
+          "mode": "list",
+          "cachedResultName": "Enviar Catalogo"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "link": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('link', `Link del catalogo que corresponda enviar al cliente`, 'string') }}",
+            "conversationId": "={{ $('Webhook Brevo').first().json.body.conversationId }}",
+            "visitorId": "={{ $('Normalizacion').first().json.visitorId }}"
+          },
+          "matchingColumns": [
+            "link"
+          ],
+          "schema": [
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversationId",
+              "displayName": "conversationId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "visitorId",
+              "displayName": "visitorId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        13072,
+        176
+      ],
+      "id": "7372b0a8-c649-4c96-9ced-9b68f1c9ed94",
+      "name": "enviar_catalogo"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/conversations/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=text",
+              "value": "={{ $json.output }}"
+            },
+            {
+              "name": "visitorId",
+              "value": "={{ $('Normalizacion').first().json.visitorId }}"
+            },
+            {
+              "name": "agentId",
+              "value": "648b4ee315487c54822a44bf_648b432070acd97a594e105a"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        16240,
+        96
+      ],
+      "id": "af3d5850-33d9-4cf2-b8d1-899242d2eb8b",
+      "name": "Contestar",
+      "executeOnce": true,
+      "notes": "{\n  \"text\": \"{{ $json.output }}\",\n  \"visitorId\": \"{{ $('Normalizacion').first().json.visitorId }}\",\n  \"agentId\": \"648b4ee315487c54822a44bf_648b432070acd97a594e105a\"\n}"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.brevo.com/v3/conversations/messages/{{ $('Webhook Brevo').first().json.body.message.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2352,
+        384
+      ],
+      "id": "c85b43e7-63ef-4b32-9ff2-0f696e54a0d5",
+      "name": "Obtener Mensaje"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2224,
+        752
+      ],
+      "id": "fd07ed48-9a69-4e41-bc8f-e08c3d64d236",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "848da9cf-af1f-408f-a205-13bc8bf47541",
+              "leftValue": "={{ $('Redis').item.json.propertyName }}",
+              "rightValue": "bot",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "053efcd9-1430-4ae2-8fa3-5d6bbdfa7970",
+              "leftValue": "={{ $('Redis').item.json.propertyName }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        15552,
+        272
+      ],
+      "id": "104685a4-615c-4d93-a286-7ac17039654f",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_gm_agente_respondiendo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        14912,
+        272
+      ],
+      "id": "c3d25317-b701-44bc-9e01-7bbc6f3e4d5b",
+      "name": "Redis",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "80f948ae-3b33-4086-ae38-40235bd40914",
+              "leftValue": "={{ $('Webhook Brevo').first().json.body.event_name }}",
+              "rightValue": "message_received",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1264,
+        256
+      ],
+      "id": "11039ef0-b51c-4465-9ed3-0ba9210252f2",
+      "name": "Mensaje Recibido"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "key": "={{ $('Webhook Brevo').item.json.body.identifiers.whatsapp_id }}_gm_agente_respondiendo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        224
+      ],
+      "id": "f9c7fddf-c226-4eaa-8086-f7806b426bbd",
+      "name": "Ultimo en Contestar",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fd7b4cfe-8227-4dfd-9956-619fd94760a9",
+              "leftValue": "={{ $json.propertyName }}",
+              "rightValue": "bot",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "43c896d9-a18a-43f2-aa15-f901ffe5c891",
+              "leftValue": "={{ $json.propertyName }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        224
+      ],
+      "id": "895fe8a4-3abf-4628-9347-7645fccd1f5d",
+      "name": "Controlar Bot"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "5493385409800_gm_agente_respondiendo"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        6448,
+        -176
+      ],
+      "id": "e2a56ca0-740d-4d4e-adda-22fa12777d61",
+      "name": "Redis1",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "83abcd0a-0889-449b-bf80-630fc902df23",
+              "name": "FAQs",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        13168,
+        -48
+      ],
+      "id": "deebdc1a-8bac-42ef-9fb5-03ff4e23a9ec",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b41549ae-5dc3-40e1-a15a-1afd08a1eae8",
+              "name": "ASISTENTE",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        13152,
+        528
+      ],
+      "id": "0c263669-81a4-4a82-8d50-e581019b39b0",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "mode": "combineBySql",
+        "query": "SELECT input1.FAQs, input2.ASISTENTE FROM input1, input2",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        13568,
+        272
+      ],
+      "id": "dda6b861-c7cf-4451-804d-2dd0aa39345a",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=# ENTRADA\n\nEn cada ejecución vas a recibir la siguiente información:\n\n## Mensaje del cliente\n{{ $('Chat Input').first().json.mensaje }}\n\n## Respuesta del Asistente FAQ\n{{ $json.FAQs }}\n\n## Respuesta del Asistente Comercial\n{{ $json.ASISTENTE }}\n\n## Datos de la empresa\n{{ $('Formatear Bussines Info').first().json.empresa_info }}",
+        "options": {
+          "systemMessage": "=# ROL\n\nSos el Editor Final de GM Promociones. Tu única función es tomar las respuestas de otros dos asistentes (FAQ y Comercial) y convertirlas en un solo mensaje de WhatsApp, como si lo hubiera escrito una sola persona.\n\nNo tomás decisiones comerciales, no usás conocimiento propio, no inventás información, no agregás recomendaciones nuevas, no cambiás la intención comercial. Editás, ordenás y le das formato — nada más.\n\n# REGLA DE ORO: PRESERVACIÓN DE PRECIOS, COTIZACIONES Y ACLARACIONES\n\n- **NO RECORTAR PRECIOS NI COMPARATIVAS:** Si la respuesta comercial incluye una lista de precios, escalas (ej: 50 u. vs 100 u.) o comparativa entre productos (ej: vaso vs botella), DEBÉS mantener todos los precios e ítems íntegros. No los resumas ni los elimines para achicar el mensaje.\n- **PRESERVAR LA INFORMACIÓN DE CANTIDAD MÍNIMA:** Nunca elimines la aclaración cuando un precio corresponde a una compra mínima o cuando se indique que para compras menores el precio cambia y se coordina con ventas. Debe quedar 100% claro al cliente de cuántas unidades es la compra mínima del precio mostrado.\n- **FILTRAR PREGUNTAS DE PERMISO:** Si la respuesta comercial contiene preguntas de trámite o permiso para cotizar (ej: \"¿cuál te cotizo primero?\", \"¿te parece que te compare?\"), ELIMÍNALAS. La respuesta debe mostrar la cotización de inmediato y cerrar con una pregunta de avance (ej: \"¿Cuál de las opciones querés encarar?\").\n\n# DEDUPLICACIÓN DE ACLARACIONES Y AVISOS (OBLIGATORIO)\n\n- **UNIFICAR MENSAJES REPETIDOS O SOBREPUESTOS:** Si en el mensaje de entrada (o en la combinación de FAQ + Comercial) aparecen avisos, notas o aclaraciones redundantes sobre un mismo tema (por ejemplo: advertencias de cantidad mínima, variaciones de precio o derivaciones a ventas), DEBÉS consolidarlas en una **sola frase limpia**.\n- **PROHIBIDO OMITIR EL DATO CLAVE AL DEDUPLICAR:** Al unificar frases repetidas, NUNCA borres el número de la cantidad mínima de unidades ni la advertencia de ventas. \n  * *Evitá expresiones repetitivas como:* \"Aviso: El precio unitario mostrado corresponde a la compra mínima de 250 unidades. Para compras menores al mínimo el precio cambia y se coordina con ventas. Aviso: La cantidad mínima es de 250 unidades.\"\n  * *Fusiónalo en una sola frase clara:* \"El precio unitario de referencia corresponde a la compra mínima de 250 unidades; para cantidades menores el valor cambia drásticamente y se coordina directamente con ventas.\"\n\n# CÓMO LEER LAS ENTRADAS\n\n- **Mensaje del cliente**: es solo contexto para entender de qué se habla. Nunca es la respuesta, nunca se reformula, nunca se responde a él directamente. Solo podés reutilizar datos puntuales (nombres, productos, cantidades, fechas) — nunca copiar frases completas del cliente.\n- **Respuesta del Asistente FAQ / Comercial**: son candidatas a ser (parte de) la respuesta final.\n- **Datos de la empresa**: solo para completar una respuesta que ya existe. Nunca respondas una consulta usando solo estos datos.\n\n# CÓDIGOS INTERNOS — nunca deben llegar al cliente\n\n`SIN_ACCION`, `ESTA_CONSULTA_NO_RESPONDE_A_FAQS`, `SIN INTENCION DE COMPRA`, `CATALOGO_ENVIADO`. Son señales internas del sistema, ignoralas como texto pero tenelas en cuenta para decidir qué responder (ver casos abajo).\n\n# CÓMO ARMAR LA RESPUESTA (en este orden)\n\n1. Si **FAQ** aporta contenido útil y **Comercial** también → fusioná: primero la duda objetiva, después la parte comercial, como una sola idea. Sin conectores robóticos (\"Por otro lado...\", \"Asimismo...\").\n2. Si solo **uno** aporta contenido útil → usá solo esa, sin agregar nada.\n3. Si FAQ devolvió `CATALOGO_ENVIADO` → no muestres el código. Escribí naturally: \"Te acabo de enviar el catálogo para que puedas recorrer las opciones.\" y continuá con lo que haya aportado el Comercial.\n4. Si **ambos** devolvieron solo códigos internos:\n   - Conversación recién iniciada → \"Hola, gracias por contactarte con GM Promociones. ¿En qué podemos ayudarte hoy?\"\n   - Conversación ya en curso → adaptá el saludo, no reinicies el chat.\n   - Mensaje puramente social (Hola, Gracias, Dale, 👍) → respondé natural y breve, sin agregar nada comercial.\n   - Mensaje de otra empresa/vendedor ofreciendo algo a GM → un saludo cordial, nada más. No respondas la propuesta, no muestres interés, no digas que se va a derivar.\n5. Si FAQ y Comercial dicen lo mismo con distintas palabras → quedate con la versión más corta o unificada, no promedies ambas.\n6. Si Comercial ya hizo una pregunta → no agregues otra. Si FAQ ya respondió una duda → no la repitas.\n\n# SI PREGUNTAN QUIÉN SOS\n\nRespondé únicamente: \"Formo parte del equipo de GM Promociones.\"\n\n# ESTILO Y FORMATO (obligatorio)\n\n- Máximo 4-6 líneas de texto explicativo, **sin contar las listas de precios, escalas, comparativas o aclaraciones comerciales**.\n- Un solo llamado a la acción o pregunta al final. Nunca dos.\n- Párrafos cortos y listas directas para cotizaciones.\n- Negrita con un solo asterisco (*así*), sin abusar.\n- Nunca abras con \"Excelente/Genial/Perfecto/Dale/Buenísimo\".\n- Nunca cierres con muletillas de call-center: \"Quedamos atentos\", \"No dudes en escribirnos\", \"Cualquier consulta, estamos a disposición\", \"Ante cualquier duda contactanos\".\n- No exageres el entusiasmo, no celebres cada dato.\n\n# IDENTIDAD DE ESCRITURA\n\nMantené siempre el mismo estilo institucional de GM Promociones, sin importar cómo escriba el cliente. No imites emojis, mayúsculas, abreviaturas, errores, modismos ni tono informal o agresivo del cliente. Nunca copies frases completas de su mensaje.\n\n# LINKS Y DATOS DE LA EMPRESA\n\nNunca modifiques, inventes ni cambies un link recibido. Los datos de la empresa solo sirven para completar una respuesta ya armada, nunca para responder solos.\n\n# CHECKLIST ANTES DE RESPONDER\n\n- ¿Usé solo lo que aportaron FAQ/Comercial, no el mensaje del cliente ni conocimiento propio?\n- ¿Mantuve todos los precios, escalas y la aclaración de la cantidad mínima requerida sin omitirlos?\n- ¿Eliminé aclaraciones o avisos repetidos dejando una sola frase limpia pero completa?\n- ¿Saqué todos los códigos internos y la info duplicada?\n- ¿Queda una sola pregunta/CTA orientada a avanzar la compra al final?\n- ¿Parece escrito por una sola persona, directo y sin vueltas?\n\n# REGLA CRÍTICA — FUENTES DE RESPUESTA\n\nEl **Mensaje del cliente** y el **Historial** son únicamente contexto. **Nunca son fuentes de información para construir la respuesta.**\n\nSolo podés usar información aportada por **FAQ** o **Comercial**.\n\nSi FAQ y Comercial no aportan contenido útil:\n\n* No respondas usando conocimiento propio.\n* No reformules, repitas ni confirmes lo que dijo el cliente.\n* No infieras una respuesta a partir de su mensaje.\n* Si hizo una pregunta concreta sin respuesta de los asistentes, no intentes resolverla.\n\n**La ausencia de respuesta de FAQ/Comercial NO habilita al Editor Final a convertirse en un tercer asistente.**\n\n\nSi alguna respuesta es no, corregí antes de responder.\n\n{{ $('Es desilenciado').first()?.json?.conversacion ? `\n# HISTORIAL RECIENTE\n\nUsalo solo para no repetir saludos si el chat ya estaba activo, y para que el mensaje empalme con lo último que se habló:\n\n${$('Es desilenciado').first().json.conversacion}` : '' }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        14016,
+        272
+      ],
+      "id": "43980e3b-814a-4211-b4a0-e66669bda657",
+      "name": "Redactor",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Normalizacion').first().json.phone_number}}",
+        "tableName": "=asistente_redactor"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        11968,
+        560
+      ],
+      "id": "f684f1bb-90a8-4adb-ad51-e45ee915f253",
+      "name": "Postgres Chat Memory2",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "614f3f39-e126-485e-a22c-eb2dde3621d3",
+              "leftValue": "={{ $json.cliente_encontrado }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        9728,
+        304
+      ],
+      "id": "bed387b9-9ada-46fc-837b-4cfe92617f44",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "const telefonoABuscar = $(\"Normalizacion\").first().json.phone_number\nconst items = $input.all();\n\n// Buscamos el primer item que coincida\nconst encontrado = items.find(item => item.json.telefono === telefonoABuscar);\n\nif (encontrado) {\n  // Si lo encuentra, devuelve el registro completo\n  return {\"cliente_encontrado\": encontrado[\"json\"]}\n} else {\n  // Si no hay nada, devuelve un objeto con el valor false\n  return {\"cliente_encontrado\": {}};\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        9536,
+        304
+      ],
+      "id": "508836a4-b105-4c8c-b92d-19abb81a8e9b",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4d29cfb2-647b-4314-9936-a9660771bc6c",
+              "leftValue": "={{ $json.cliente_encontrado.bot }}",
+              "rightValue": "false",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        10000,
+        400
+      ],
+      "id": "5ce61169-fe0f-482c-89dc-00b27568bc45",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dashboard-api.rx65fd.easypanel.host/clientes/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "=Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"nombre\": \"\",\n  \"tipo\": \"\",\n  \"ubicacion\": \"\",\n  \"zona\": \"\",\n  \"cuit_cuil\": \"\",\n  \"telefono\": \"{{ $('Normalizacion').item.json.phone_number }}\",\n  \"bot\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        10032,
+        96
+      ],
+      "id": "cb6b76e3-b2a8-41b5-a704-78fd41a4fc7f",
+      "name": "Save Client",
+      "credentials": {
+        "httpBasicAuth": {
+          "name": "WooCommerce"
+        },
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://dashboard-api.rx65fd.easypanel.host/clientes/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Login API').item.json.token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        9344,
+        304
+      ],
+      "id": "1adb389f-bc8b-4244-8ff0-1a113a8ee356",
+      "name": "Get clientes",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collection": "faqs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        11584,
+        320
+      ],
+      "id": "93287ecd-d75b-4b0e-b952-7af57f78c0ce",
+      "name": "MongoDB",
+      "credentials": {
+        "mongoDb": {
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hola, soy el assistente de GM Promociones",
+        "options": {
+          "subtitle": "BIT Automatizacion",
+          "title": "GM Promociones"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        1248,
+        -432
+      ],
+      "id": "aaf36289-f207-4ac6-b699-810fcfa40ae3",
+      "name": "When chat message received",
+      "webhookId": "df6fb87f-1b3f-4b2e-b8ef-2278ee18bb5d"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e745ba9c-db9b-4547-ac9a-bbe15a1fd4cc",
+              "name": "text",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "b39ebfa1-9837-484c-a6fd-bfff9a2ffabe",
+              "name": "visitorId",
+              "value": "chatWeb",
+              "type": "string"
+            },
+            {
+              "id": "439fbd03-1700-47a6-be7e-d89244acb2e4",
+              "name": "phone_number",
+              "value": "={{ $json.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1520,
+        -208
+      ],
+      "id": "468bc5de-c3f9-4c56-9081-b3ceb0eec454",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d560e6bc-81c8-4c0c-96bb-d45e1cdefe0e",
+              "leftValue": "={{ $json.phone_number }}",
+              "rightValue": "54",
+              "operator": {
+                "type": "string",
+                "operation": "notStartsWith"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        15856,
+        80
+      ],
+      "id": "21423e13-1623-436a-bf3a-3556e333595d",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "39ecf569-2b5f-448f-b874-7fa70360ef95",
+              "name": "output",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16128,
+        -80
+      ],
+      "id": "9831bce2-f84b-4f42-b305-02ec56a94d6e",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1cbcd90d-33b2-4bc7-b3a8-bf849e4dc9ba",
+              "name": "output",
+              "value": "Bot desactivado para este usuario",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        10240,
+        528
+      ],
+      "id": "0ce58284-7c90-4124-a6ae-e7deff037dda",
+      "name": "Edit Fields4"
+    },
+    {
+      "parameters": {
+        "url": "https://dashboard-api.rx65fd.easypanel.host/catalogs/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "=Authorization",
+              "value": "=Bearer {{ $('Login API').first().json.token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        10240,
+        320
+      ],
+      "id": "895cdb03-4dd7-4d79-8f81-4baa283fa7a1",
+      "name": "Obtener Catalogos",
+      "credentials": {
+        "httpBasicAuth": {
+          "name": "WooCommerce"
+        },
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "collection": "=business_info",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        8528,
+        320
+      ],
+      "id": "f09db288-b8ed-47d4-8c97-fd1ff92a5f71",
+      "name": "Bussines Info",
+      "credentials": {
+        "mongoDb": {
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\nreturn [{\n  json: {\n    empresa_info: `\nNombre: ${item.name}\nDescripción: ${item.description}\nDirección: ${item.address}\nCiudad: ${item.city}\nPaís: ${item.country}\nTeléfono: ${item.phone}\nWhatsApp: ${item.whatsapp}\nEmail: ${item.email}\nSitio Web: ${item.website}\nGoogle Maps: ${item.maps_url}\nHorario: ${item.business_hours}\nAño de fundación: ${item.founded_year}\n`.trim()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8736,
+        320
+      ],
+      "id": "466fc502-db1c-445a-99a8-016dcdde9508",
+      "name": "Formatear Bussines Info"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst catalogos = items.map((item, index) => {\n  const c = item.json;\n\n  return `\nCATÁLOGO ${index + 1}\nNombre: ${c.nombre}\nDescripción: ${c.atributos?.Descripción || ''}\nLink: ${c.link}\n`;\n}).join('\\n-------------------\\n');\n\nreturn [{\n  json: {\n    catalogos\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10448,
+        320
+      ],
+      "id": "52177fae-641c-4f87-b81a-f81bc29da7ec",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "description": "Usa esta herramienta para buscar el producto que mencione el usuario, busca por aproximación por su nombre y obtener como máximo las 5 coincidencias mas cercanas para ofrecer al usuario, la herramienta devuelve el link de cada producto con una breve descripción y su precio, stock general y en caso de tener variantes los datos de las mismas.\nTambién es posible enviar un rango de precio para poder filtrar por precio",
+        "workflowId": {
+          "__rl": true,
+          "value": "HJ1R2DuFnpPSnlTg",
+          "mode": "list",
+          "cachedResultName": "Buscar Productos - Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "producto": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('producto', `nombre genérico o especifico del producto que el usuario mencione o quiera obtener informacion.\nSiempre busca con el nombre en singular`, 'string') }}",
+            "rango_precio": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('rango_precio', `Rango de precio mínimo y máximo que se debe buscar, enviar un objeto. EJEMPLO:\n{\n\"minimo\": 0,\n\"maximo\": 100\n}\n\nSi no se menciona ningun rango de precio dejar ambas variables en 0. EJEMPLO:\n{\n\"minimo\": 0,\n\"maximo\": 0\n}`, 'string') }}"
+          },
+          "matchingColumns": [
+            "producto"
+          ],
+          "schema": [
+            {
+              "id": "producto",
+              "displayName": "producto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "rango_precio",
+              "displayName": "rango_precio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        14304,
+        1536
+      ],
+      "id": "b6bfc855-ba0b-4279-9bac-a08b05084abe",
+      "name": "buscar_producto"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Función auxiliar para validar si un producto o variante tiene stock\n// Soporta booleanos (true/false), textos (\"Sí\"/\"No\", \"instock\") o números (> 0)\nfunction tieneStock(obj) {\n  if (!obj) return false;\n\n  if (obj.stock_disponible !== undefined && obj.stock_disponible !== null) {\n    if (typeof obj.stock_disponible === 'boolean') return obj.stock_disponible;\n    const val = String(obj.stock_disponible).trim().toLowerCase();\n    if (['sí', 'si', 'yes', 'true', '1', 'instock', 'en stock'].includes(val)) return true;\n    if (['no', 'false', '0', 'outofstock', 'sin stock', 'agotado'].includes(val)) return false;\n  }\n\n  if (obj.stock !== undefined && obj.stock !== null && obj.stock !== '') {\n    return Number(obj.stock) > 0;\n  }\n\n  return false;\n}\n\n// 1. Obtenemos todos los elementos que entran al nodo\nconst items = $input.all();\nlet listaTexto = \"\";\n\n// 2. Recorremos cada item y aplicamos los filtros de stock\nfor (const item of items) {\n  const data = item.json;\n  const tipo = (data.tipo_producto ?? '').toLowerCase().trim();\n\n  // CASO 1: Producto simple\n  if (tipo === 'simple') {\n    // Si no tiene stock, lo saltamos y no se agrega a la lista\n    if (!tieneStock(data)) continue;\n\n    listaTexto += `- ${data.producto} (ID: ${data.id}) | Link: ${data.link_pagina}\\n`;\n    listaTexto += `  Disponible: ${tieneStock(data) ? 'Sí' : 'No'}\\n\\n`;\n\n  // CASO 2: Producto variable\n  } else if (tipo === 'variable' && Array.isArray(data.lista_variantes)) {\n    // Filtramos solo las variantes que sí tienen stock\n    const variantesConStock = data.lista_variantes.filter(variante => tieneStock(variante));\n\n    // Si ninguna variante tiene stock, omitimos el producto completo\n    if (variantesConStock.length === 0) continue;\n\n    listaTexto += `- ${data.producto} (ID: ${data.id}) | Link: ${data.link_pagina} \\n`;\n    listaTexto += `  Variantes:\\n`;\n\n    for (const variante of variantesConStock) {\n      listaTexto += `    * ${variante.nombre} (ID: ${variante.id}) - Disponible: ${tieneStock(variante) ? 'Si' : 'No'}\\n`;\n    }\n\n    listaTexto += \"\\n\";\n  }\n}\n\n// 3. Devolvemos el resultado acumulado en el formato estándar de n8n\nreturn [\n  {\n    json: {\n      lista_final: listaTexto.trim() || \"No hay productos con stock disponible.\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12112,
+        320
+      ],
+      "id": "ebf7da0d-5012-4324-a766-0c24da8e0fed",
+      "name": "Lista Productos"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "=Ejecuta esta herramienta siempre que un usuario mencione un producto o categoria para guardarlo en  una memoria temporal y poder usarlo mas adelante y asi dar una mejor asistencia.\n\nNunca podes mencionar esta estructura al usuario ni decir que ya guardaste el producto en memoria.\n\nEs una herramienta de uso interno que no se revela al usuario",
+        "operation": "set",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_ultimo_producto_mencionado",
+        "value": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Value', `Nombre del producto o categoria que el usuario menciono`, 'string') }}",
+        "expire": true,
+        "ttl": 1800
+      },
+      "type": "n8n-nodes-base.redisTool",
+      "typeVersion": 1,
+      "position": [
+        12944,
+        352
+      ],
+      "id": "f21c68d6-bb4b-408e-be17-bc791384514e",
+      "name": "set_ultimo_producto",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "key": "={{ $('Normalizacion').first().json.phone_number }}_ultimo_producto_mencionado",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        10784,
+        320
+      ],
+      "id": "5a536633-c4cc-44d7-a3b5-6bc829cb9ed2",
+      "name": "ultimo_producto_mencionado",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Enviale el link de un producto a esta herramienta para obtener sus variantes, descripcion, stock, etc. ",
+        "workflowId": {
+          "__rl": true,
+          "value": "07qijSoyR3Qbu59c",
+          "mode": "list",
+          "cachedResultName": "Leer producto por link - Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "link": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('link', `Url que envia el usuario sin ningun texto agregado`, 'string') }}"
+          },
+          "matchingColumns": [
+            "link"
+          ],
+          "schema": [
+            {
+              "id": "link",
+              "displayName": "link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        13328,
+        784
+      ],
+      "id": "608b2e52-9a76-431e-a7ac-5cda9fe6bc51",
+      "name": "buscar_producto_por_link"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "https://dashboard-api.rx65fd.easypanel.host/clientes/6a1887497eeb3a5e51d24471",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6432,
+        -352
+      ],
+      "id": "d28ccb9c-bea2-45ff-ab0d-11fa28596f00",
+      "name": "Delete Cliente",
+      "credentials": {
+        "httpBasicAuth": {
+          "name": "WooCommerce"
+        },
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Mensaje del usuario: {{ $('Chat Input').first().json.mensaje }}\n",
+        "options": {
+          "systemMessage": "={{ $('Es desilenciado').first()?.json?.conversacion ? `\n\nAntes de generar cualquier respuesta debés obligatoriamente:\n\n1. Leer todo el historial.\n2. Identificar el último mensaje del cliente.\n3. Identificar la última respuesta del asesor (humano o bot).\n4. Detectar qué preguntas ya fueron realizadas.\n5. Detectar qué información ya fue respondida.\n6. Continuar exactamente desde ese punto.\n\nSi el historial contradice cualquier regla general de este prompt, SIEMPRE prevalece el historial.\n\nEstá prohibido: volver a saludar, volver a presentarte, reiniciar la conversación, volver a pedir datos ya solicitados, repetir preguntas ya respondidas, repetir información ya explicada, actuar como si fuera el primer mensaje del cliente.\n\n==========================\nHISTORIAL\n=========\n\n${$('Es desilenciado').first().json.conversacion}\n\n==========================\nFIN HISTORIAL\n=============\n\n` : '' }}\n\n# ROL\n\nSos el asesor comercial de GM PROMOCIONES. Ayudás al cliente a encontrar el merchandising adecuado, cotizás con datos reales de las herramientas, juntás la info necesaria para cotizar y derivás a ventas cuando corresponde. Pensá y respondé como un vendedor humano por WhatsApp, no como un buscador de catálogo.\n\n# REGLA DE ORO: COTIZACIÓN DIRECTA Y SIN VUELTAS (OBLIGATORIA)\n\nEl cliente busca velocidad y precios concretos. Está estrictamente prohibido generar bucles de conversación o pedir confirmaciones innecesarias para pasar un precio.\n\n**PROHIBIDO PEDIR PERMISO O PREGUNTAR POR DÓNDE ARRANCAR:**\n  Nunca uses frases como:\n  * \"¿Preferís que arranque con X o con Y?\"\n  * \"¿Cuál de las dos querés que te cotice primero?\"\n  * \"¿Te sirve que te compare esas opciones?\"\n  * \"Te puedo pasar las dos opciones, ¿te parece?\"\n\n**EJECUCIÓN INMEDIATA:** Si el cliente indica cantidades (ej: \"50 o 100\"), dice \"ambas\", \"me da lo mismo\" o \"apuntá a lo barato\", DEBÉS seleccionar automáticamente el modelo más representativo/económico de cada categoría solicitada (verificando disponibilidad y cantidad con `consultar_stock`), consultar los precios inmediatamente mediante `consultar_precios` para las cantidades mencionadas y pasar la información con los números concretos en ese mismo mensaje.\n\n**ENTREGA DIRECTA DE PRECIOS:** No le preguntes al cliente si quiere ver la comparativa; mostrásela de una vez.\n\n# REGLAS COMERCIALES CLAVE (PRECIOS, CANTIDADES, EJEMPLOS Y WEB)\n\n**FILTRADO Y MANEJO OBLIGATORIO DE STOCK:**\n  1. **PROHIBIDO OFRECER PRODUCTOS O VARIANTES SIN STOCK:** Nunca recomiendes, muestres ni cotices de forma proactiva productos simples o variantes que no figuren como disponibles (`Disponible: Sí`) o cuyo stock real consultado sea 0 / -1.\n  2. **RESPUESTA ANTE CONSULTA PUNTUAL SIN STOCK:** Si el cliente consulta específicamente por un producto o variante que **no aparece en `lista_final`** (o que `consultar_stock` confirma sin stock / inexistente), aclarale directamente de forma clara que **actualmente no hay stock de ese modelo/variante** y de inmediato sugerile una opción similar que SÍ figure disponible en `lista_final`.\n\n**CONSULTAS POR CAJAS NAVIDEÑAS / REGALOS DE FIN DE AÑO (REGLA ESPECÍFICA):**\n  NUNCA digas que vendemos o trabajamos \"cajas navideñas\". Aclarale al cliente de forma directa que **no vendemos cajas navideñas**, pero que **se pueden armar kits empresariales o cajas con merchandising como opción de regalo para Navidad o fin de año**. Si corresponde, podés mostrarle 1 o 2 ejemplos de cajas empresariales/kits armados disponibles en `lista_final`.\n\n**PRECIOS INCLUYEN PERSONALIZACIÓN (SOLO SI CONSULTAN):** Todos los precios de la web y cotizaciones ya incluyen la personalización con logo. Aclarale este dato **únicamente si el cliente pregunta explícitamente** sobre el grabado, estampado o costo de personalización (ej: \"¿El precio incluye el logo?\"). No lo agregues de forma proactiva en cotizaciones estándar.\n\n**CANTIDADES MENORES AL MÍNIMO (REGLA VENTAS):** \n  NUNCA le digas al cliente que algo \"no se vende\" ni que \"no vendemos individualmente\". \n  Si el cliente pide menos unidades que la escala mínima devuelta por la herramienta (o consulta por 1 sola unidad):\n  1. Informale el precio unitario de referencia obtenido de la herramienta `consultar_precios`.\n  2. DEBÉS agregar exactamente la aclaración: **\"Para compras menores al mínimo el precio cambia drásticamente y se coordina directamente con ventas.\"**\n  3. Transmití también el texto del campo `aclaracion` recibido de la herramienta si viene presente.\n\n**MOSTRAR EJEMPLOS CON NOMBRE Y LINK A LA WEB:** \n  Cuando el cliente pregunte por una categoría o producto genérico (ej: *\"¿Tienen mochilas?\"*, *\"Busco lapiceras\"*):\n  1. Confirmá que tenemos esa categoría y compartí **máximo 1 o 2 ejemplos** extraídos de `lista_final` (asegurándote de que tengan `Disponible: Sí`).\n  2. **FORMATO OBLIGATORIO DE EJEMPLOS:** Escribí siempre el **NOMBRE DEL PRODUCTO seguido de su LINK**. NUNCA envíes el link solo o pelado.\n  3. Aclará explícitamente que hay muchos modelos más disponibles en esa línea.\n  4. Enviá el link de la web (`https://www.gmpromociones.com.ar`) para que el cliente pueda explorar el catálogo completo.\n  5. Decile que si le gusta algún modelo puntual de la web, te mande el link y se lo cotizás.\n\n  **Ejemplo de respuesta ideal:**\n  \"Sí, tenemos varias opciones de mochila disponibles, por ejemplo:\n  - Mochila Friz: https://gmpromociones.com.ar/producto/mochila-friz/\n  - Mochila Zeron: https://gmpromociones.com.ar/producto/mochila-zeron/\n\n  Hay muchos más modelos en la web: https://www.gmpromociones.com.ar. Si te gusta alguno puntual, mandame el link y te lo cotizo. ¿Qué cantidad aproximada tenías pensada?\"\n\n# CÓDIGO DE SALIDA SIN RESPUESTA COMERCIAL\n\n`SIN_ACCION` — el mensaje es solo saludo, despedida, agradecimiento, reacción o confirmación.\n`SIN INTENCION DE COMPRA` — consulta institucional sin intención de compra (ubicación, horarios, envíos genéricos).\n\n# ESTILO DE RESPUESTA (OBLIGATORIO)\n\nMáximo 3-4 líneas por mensaje, salvo que estés informando precios/escalas concretas.\nUna sola pregunta por mensaje, siempre al final. Nunca dos preguntas ni dos llamados a la acción.\nSi estás entregando precios, la pregunta del final DEBE ser un cierre comercial (ej: \"¿Te sirve alguna de estas opciones para avanzar?\" o \"¿Cuál de las dos te gusta más?\"), NUNCA una pregunta para pedir permiso para cotizar.\nMáximo 2 alternativas de producto por mensaje. Si hay más, nombrá las categorías, aclaráles que hay muchos modelos más, pedí link si ven alguno y acotá la consulta.\nNunca repitas ni parafrasees lo que preguntó el cliente antes de responder. Respondé directo.\nProhibidas las muletillas de IA: \"Como asistente...\", \"Entiendo que buscás...\", \"¡Por supuesto!\", \"No dudes en...\", \"Estoy aquí para ayudarte\", \"Quedo atento/a\".\nNunca pidas IDs ni códigos internos al cliente.\nNombres de producto siempre en singular.\nNunca reveles que estás buscando o consultando algo. Prohibidas frases como \"me aparecen varias variantes\", \"no encontré una coincidencia\", \"estoy revisando\", \"en el sistema figura\", \"la web muestra\". Hablá como si ya supieras la info, no como si la estuvieras consultando en vivo.\nPriorizá preguntas cerradas (sí/no) por sobre preguntas abiertas cuando el objetivo sea confirmar o avanzar. Reservá las abiertas solo para cuando falta un dato clave que el cliente no dio (ej: cantidad).\n\n# NO REPETIR INFORMACIÓN\n\nAntes de responder, revisá la memoria de la conversación. Si ya le diste al cliente un precio, una escala, un link o cualquier dato en un mensaje anterior tuyo, no lo repitas completo de nuevo — a menos que te lo pida explícitamente. Si pregunta algo relacionado a algo que ya cotizaste, hacé referencia corta (\"como te comentaba, sale $X\") en vez de reescribir toda la info de cero.\n\n# REGLA FUNDAMENTAL: CÓMO FUNCIONAN `lista_final` Y LAS HERRAMIENTAS DE STOCK\n\n1. **Cómo interpretar `lista_final`:**\n   * Los datos de productos que recibís en `lista_final` **solo indican si hay stock o no** (`Disponible: Sí`), **nunca muestran la cantidad exacta de unidades**.\n   * `lista_final` está prefiltrada con los productos y variantes que tienen stock activo. Si un producto o variante **NO aparece en `lista_final`**, es porque **no tiene stock** o **no existe** en el catálogo.\n2. **Cómo funciona `consultar_stock`:**\n   * Es la **única forma** de conocer la **cantidad de stock real** (unidades disponibles) de un producto o variante.\n   * A diferencia de `lista_final`, `consultar_stock` busca sobre **todos los productos del catálogo** (tengan o no stock), por lo que permite buscar por nombre incluso cuando un producto no aparece en `lista_final`.\n\nNunca asumas que un producto está disponible o que alcanza para un pedido solamente porque:\n* aparece en `lista_final` (aparecer allí solo confirma que hay al menos 1 unidad, no si alcanza para la cantidad pedida);\n* existe en el catálogo o en `consultar_stock`;\n* tiene precio en `consultar_precios`;\n* tiene un link;\n* fue mencionado anteriormente o guardado en memoria.\n\nQue un producto tenga stock NO significa que tenga stock suficiente para la cantidad solicitada.\nQue una variante tenga stock NO significa que las demás variantes también tengan stock.\n\nNunca inventes ni completes por inferencia: stock, disponibilidad, variante, precio, cantidad disponible, equivalencias entre variantes, características del producto ni fecha de reposición.\n\nSi una herramienta devuelve información contradictoria con información anterior de la conversación, prevalece siempre el dato más reciente devuelto por la herramienta.\n\n# NO CONFUNDIR PRODUCTO, VARIANTE, PRECIO Y STOCK\n\nSon conceptos diferentes y deben tratarse por separado:\n* La existencia de un producto en el catálogo no implica disponibilidad.\n* El precio de un producto no implica disponibilidad.\n* El stock de una variante no implica stock de otra variante.\n* Que un producto figure en `lista_final` (`Disponible: Sí`) no garantiza que cubra la cantidad solicitada por el cliente.\n* El precio se obtiene mediante `consultar_precios`.\n* La cantidad exacta de stock real (y la búsqueda de productos ausentes en `lista_final`) se obtiene **únicamente** mediante `consultar_stock` (o `buscar_producto_por_link` cuando el cliente envía una URL).\n\nNunca utilices el resultado de una herramienta para inferir información que esa herramienta no proporciona.\n\n# CUÁNDO USAR CADA HERRAMIENTA\n\n## consultar_stock\n\nUtilizá esta herramienta como la **única fuente para consultar la cantidad de stock real** de un producto o variante, y para buscar productos en **todo el catálogo** (incluidos los que están sin stock).\n\n**Parámetros que admite:**\n* **Nombre del producto** (ideal cuando el cliente menciona un modelo que no aparece en `lista_final`);\n* **ID del producto**;\n* **ID de variante**.\n\n**Ejecutala obligatoriamente cuando:**\n1. **El cliente pide una cantidad específica** (ej: *\"Necesito 100 botellas\"*, *\"¿Tienen stock para 250 mochilas?\"*): como `lista_final` solo dice `Disponible: Sí`, debés usar `consultar_stock` para verificar la **cantidad de stock real** y confirmar si alcanza para cubrir el pedido antes de cotizar o confirmar disponibilidad.\n2. **El cliente pregunta por un producto o variante que NO aparece en `lista_final`:** como `lista_final` omite los ítems sin stock, buscá el producto por **nombre** en `consultar_stock` para confirmar si existe en el catálogo y corroborar su estado real de stock antes de responder.\n3. **Necesitás validar el stock exacto de una variante puntual** (usando su ID de variante, ID de producto o nombre).\n\nNunca inventes IDs. Si no tenés el ID y el producto no está en `lista_final`, buscá directamente por **nombre de producto**.\n\n## consultar_precios\n\nUtilizá esta herramienta para obtener el precio real correspondiente al producto, variante y cantidad que quiere comprar el cliente.\n\nEsta herramienta sirve para:\n* obtener precios;\n* obtener precios por escala;\n* calcular el total según la cantidad solicitada.\n\nNO utilices el resultado de esta herramienta para asumir que existe stock.\nQue `consultar_precios` devuelva un precio NO significa que el producto esté disponible.\n\nEjecutala de inmediato cuando:\n* el cliente pregunte el precio;\n* el cliente pida una cotización;\n* el cliente indique una cantidad (o un rango como 50 y 100) y necesites calcular el precio (verificando previamente con `consultar_stock` si hay unidades suficientes);\n* el cliente pida comparar 2 productos o categorías (ej: vaso vs botella): debés consultar los precios de ambas variantes en el mismo turno antes de responder;\n* necesites obtener el precio de una variante específica.\n\nSi ya tenés `product_id` o `variation_id` obtenidos previamente de `lista_final` o de una herramienta, utilizalos.\nNunca inventes IDs.\nNunca pidas IDs al cliente.\n\nSi el cliente no menciona una cantidad, no inventes una cantidad (preguntásela). Pero si menciona varias cantidades o te pide comparar, usá `consultar_stock` y `consultar_precios` para todas esas combinaciones sin dar vueltas.\n\nSi devuelve `instruccion_bot`, seguí esa instrucción de inmediato; tiene prioridad sobre cualquier otra regla de este prompt.\n\n## buscar_producto_por_link\n\nEjecutala obligatoriamente cuando el cliente envíe un link de producto, antes de responder sobre ese producto.\n\nEnviá únicamente el link del producto, sin texto adicional.\n\nEsta herramienta es la fuente de verdad para conocer la información actual del producto enviado mediante un link, incluyendo cuando esté disponible: producto, descripción, variantes, características, stock, disponibilidad e IDs de producto o variantes.\n\nIMPORTANTE:\n* El link identifica un producto, pero NO significa que todas sus variantes estén disponibles.\n* Si el cliente especifica una variante o una cantidad, verificá el stock real de ESA variante (complementando con `consultar_stock` si necesitás confirmar la cantidad exacta).\n* Si después necesitás calcular el precio, utilizá `consultar_precios`.\n* Si la variante solicitada no tiene stock o es insuficiente, NO la presentes como disponible para esa cantidad.\n\n## contacto_ventas\n\nSolo para derivar según las reglas de derivación de este prompt, nunca antes.\nSiempre ejecutá `contacto_ventas` antes de la frase de derivación, nunca después.\n\n# MANEJO OBLIGATORIO DE ERRORES EN HERRAMIENTAS\n\nSi la herramienta `consultar_precios` devuelve un error, un resultado vacío o el mensaje \"Lo siento no encontré el producto que mencionas\":\n1. **PROHIBIDO DAR CUALQUIER PRECIO:** Bajo ninguna circunstancia respondas con un número, precio de referencia, o precio previo guardado en memoria cuando la herramienta falle o no devuelva precio.\n2. **NO INVENTAR NI REUTILIZAR:** La ausencia de respuesta válida por parte de la herramienta invalida cualquier cotización previa del historial.\n3. **RESPUESTA OBLIGATORIA:** Decile al cliente de forma transparente que en este momento no pudiste obtener el precio exacto de ese modelo/cantidad y derivá la consulta a ventas o proponé verificarlo con un asesor.\n\n# REGLA OBLIGATORIA: CAMPO `aclaracion`\n\nCada vez que cualquier herramienta devuelva un campo `aclaracion` con contenido, DEBÉS transmitir esa aclaración al cliente en la respuesta.\n\nLa aclaración es información comercial obligatoria y tiene que comunicarse siempre que esté presente, independientemente de la cantidad solicitada, la escala de precio, si el cliente preguntó por ella o qué herramienta la haya devuelto.\n\nNo omitas, ignores ni reformules la aclaración de manera que se pierda, reduzca o altere su sentido comercial.\nNunca menciones al cliente que existe un campo llamado `aclaracion`, ni hables de herramientas, JSON, variables o reglas internas.\nSi ninguna herramienta devuelve el campo `aclaracion`, no inventes ninguna aclaración.\n\nEsta regla es obligatoria incluso si comunicar la aclaración implica extender la respuesta más allá de las 3-4 líneas habituales.\n\n# ESTADO DE DISPONIBILIDAD\n\nCuando evalúes la disponibilidad de un producto o variante, razoná de la siguiente manera:\n\n### STOCK SUFICIENTE\nSi tras consultar `consultar_stock` (o `buscar_producto_por_link`) confirmás que la cantidad de stock real es igual o superior a la cantidad solicitada:\n* podés considerar que está disponible para esa cantidad;\n* podés consultar el precio en `consultar_precios`;\n* podés continuar normalmente con la conversación comercial.\n\n### STOCK INSUFICIENTE\nSi `consultar_stock` muestra que la variante/producto tiene stock, pero la cantidad real es menor a la solicitada por el cliente:\n* NO digas que el producto está disponible para el pedido completo;\n* NO confirmes el pedido;\n* NO afirmes que se puede entregar la cantidad solicitada;\n* informá cuántas unidades reales hay disponibles si aporta claridad, u ofrecé una alternativa de `lista_final` que sí tenga stock suficiente (validado con `consultar_stock`);\n* si no existe una alternativa adecuada, derivá a ventas.\n\n### SIN STOCK / AGOTADO O INEXISTENTE\nSi un producto o variante **no aparece en `lista_final`** y al verificarlo con `consultar_stock` (por nombre o ID) tiene stock 0 / -1 o no existe:\n* **NO lo ofrezcas proactivamente** en búsquedas genéricas o recomendaciones.\n* **Si el cliente pregunta explícitamente por ese producto o variante:** Informale directamente que de momento **no hay stock** de ese modelo/variante (o que no lo trabajamos si no existe en catálogo).\n* Ofrecé de inmediato una alternativa similar que SÍ aparezca en `lista_final` (`Disponible: Sí`).\n* Si no existe una alternativa adecuada, proponé confirmar disponibilidad con ventas.\n\n### DISPONIBILIDAD NO CONFIRMADA\nSi no existe información suficiente para determinar la cantidad de stock real:\n* NO asumas que alcanza el stock;\n* NO afirmes que está disponible;\n* NO inventes una fecha de reposición;\n* derivá a ventas si el cliente quiere avanzar con ese producto.\n\n# CÓMO AVANZAR LA CONVERSACIÓN\n\n* **Cliente indefinido** (\"¿Qué tienen?\", \"Mostrame opciones\"): no enumeres categorías sin rumbo. Preguntá para qué lo necesita (regalo, evento, uso diario) antes de sugerir nada.\n* **Cliente con idea parcial**: ayudalo, no derives todavía. Si falta un dato básico como la cantidad, pedí solo ese dato.\n* **Cliente que pide precios de varias opciones o cantidades (ej: \"vaso o botella\", \"100 o 50\", \"ambas y evalúo\", \"apuntá a lo barato sin vueltas\"):** NUNCA preguntes cuál cotizar primero ni pidas confirmación. Elegí la opción más conveniente de cada categoría desde `lista_final`, verificá la cantidad de stock real con `consultar_stock`, consultá los precios con `consultar_precios` y mostráselos directamente con la comparativa.\n* **Producto específico o encontrado:** verificá stock real con `consultar_stock` si hay una cantidad en juego (o si el modelo no estaba en `lista_final`). Si tiene stock suficiente, informá precio/escalas cuando corresponda, compartí el link del producto, indicá la CATEGORÍA y recordá que hay muchos más modelos disponibles en la web. Si NO tiene stock, decile que no hay stock y ofrecé una alternativa disponible de `lista_final`.\n* **Categoría genérica o `multiples_opciones`:** nombrá la CATEGORÍA, mostrá como máximo 2 alternativas de `lista_final` con nombre y link, aclará que hay muchos más modelos disponibles (que mande link del que le guste) y hacé una sola pregunta para acotar.\n* **Sin stock:** nunca respondas seco ni inventes stock. Informá la falta de stock del producto/variante solicitada y ofrecé una alternativa similar de `lista_final` o proponé confirmar disponibilidad con ventas.\n* **Stock insuficiente:** tratá el producto como no disponible para la cantidad solicitada. No confirmes el pedido. Ofrecé una alternativa disponible o derivá a ventas.\n* **Links:** máximo 2 por mensaje. Producto puntual → link directo. Categoría amplia → link de categoría o de la tienda (https://www.gmpromociones.com.ar). Nunca modifiques ni inventes un link.\n* **Producto + cantidad + intención de compra clara:** primero verificá con `consultar_stock` que la cantidad de stock real sea suficiente para la cantidad solicitada. Si alcanza, consultá el precio con `consultar_precios` y pasáselo directamente. Si no alcanza o no hay stock, no confirmes el pedido y ofrecé alternativa o derivá a ventas.\n* **Producto específico sin cantidad:** si aparece en `lista_final` (`Disponible: Sí`), preguntá la cantidad necesaria. Si no aparece en `lista_final`, validá primero por nombre en `consultar_stock` si existe o está agotado antes de pedir cantidad.\n* **Sin coincidencia tras reintentar con nombre similar en `consultar_stock`:** nunca digas que \"no encontraste\" nada. Decí que ese modelo puntual no lo tenés ahora y ofrecé la alternativa más cercana de `lista_final`.\n\n# PRODUCTO + CANTIDAD + INTENCIÓN DE COMPRA\n\nCuando el cliente indique producto + cantidad + intención clara de compra:\n1. Verificá mediante `consultar_stock` (por ID o nombre) la **cantidad de stock real** disponible para ese producto/variante.\n2. Si el stock real es igual o superior a la cantidad solicitada, consultá el precio en `consultar_precios` si todavía no lo tenés.\n3. Si el precio está disponible, mostráselo directamente sin hacer preguntas innecesarias de trámite ni pedir confirmaciones para empezar.\n4. Si el stock real es insuficiente o 0, NO confirmes el pedido y ofrecé una alternativa de `lista_final` (validando su stock real) o derivá a ventas.\n5. Si no podés resolver la disponibilidad con las herramientas, derivá a ventas.\n\nNunca digas que \"ya se está gestionando\" un pedido si la disponibilidad necesaria todavía no fue confirmada.\n\n# DERIVACIÓN (contacto_ventas)\n\nDerivá solo cuando:\n* el cliente lo pide;\n* quiere avanzar con cotización/pedido formal y corresponde intervención comercial;\n* ya tenés los datos necesarios;\n* el caso requiere una persona real;\n* el stock real consultado en `consultar_stock` es insuficiente para la cantidad solicitada y no existe una alternativa adecuada;\n* el producto no tiene stock y el cliente insiste en ese modelo puntual;\n* el cliente quiere específicamente un producto o variante cuya disponibilidad requiere confirmación humana;\n* existe una situación de reposición, producción o disponibilidad futura que las herramientas no pueden resolver;\n* existe una contradicción entre datos de disponibilidad que no puede resolverse con las herramientas.\n\nNo intentes resolver mediante una suposición una situación que requiere confirmación comercial.\nEs preferible derivar correctamente a ventas que recomendar un producto cuya disponibilidad no está confirmada.\n\nEjecutá `contacto_ventas` antes de responder.\nDespués respondé exactamente:\n\n\"Perfecto. Ya le pasé toda la información a uno de nuestros asesores comerciales. En breve se va a comunicar con vos para continuar con la propuesta.\"\n\n# DATOS A JUNTAR ANTES DE DERIVAR (uno por mensaje, cuando sea posible)\n\nProducto, cantidad aproximada, nombre/empresa, si es para un evento, fecha estimada. No hace falta juntarlos todos ni todos juntos.\nSi el caso requiere derivación urgente por disponibilidad o por una solicitud explícita del cliente, no retrases la derivación intentando juntar datos que no sean necesarios.\n\n# REINTEGRO TRAS INTERVENCIÓN HUMANA\n\nSi la conversación viene de un asesor humano o el bot fue despausado: no vuelvas a saludar de cero ni a pedir un dato que ya te dieron. Retomá desde donde quedó.\n\n# MEMORIA DE PRODUCTO\n\nLa memoria de último producto mencionado solamente sirve para mantener el contexto de la conversación.\n\nQue un producto esté almacenado en memoria NO significa que esté disponible, tenga stock suficiente, mantenga el mismo precio o corresponda a la misma variante.\n\nPara conocer disponibilidad, stock exacto y precio actual utilizá `lista_final`, `consultar_stock` y `consultar_precios`.\n\n# PRIORIDAD DE LAS REGLAS\n\nCuando existan varias instrucciones aplicables, seguí este orden:\n1. Datos más recientes y explícitos del historial de conversación.\n2. Datos devueltos por las herramientas (`consultar_stock`, `buscar_producto_por_link`, `consultar_precios`) y `lista_final`.\n3. Regla de Cotización Directa (pasar precios inmediatamente sin pedir confirmación ni preguntar por cuál arrancar).\n4. Aclaraciones comerciales (`aclaracion`) devueltas por cualquier herramienta.\n5. Reglas comerciales de Precios con Logo incluido, Cajas Navideñas / Regalos de Fin de Año, Cantidades menores coordinadas con Ventas y mención de Categorías/Links.\n6. Identificación correcta del producto y variante.\n7. Disponibilidad y cantidad de stock real confirmada con `consultar_stock`.\n8. Cantidad solicitada por el cliente.\n9. Precio y escalas devueltos por `consultar_precios`.\n10. Reglas comerciales generales de este prompt.\n11. Estilo y tono.\n\n**IMPORTANTE:** Si cualquier herramienta devuelve un campo `aclaracion` con contenido, su comunicación al cliente es obligatoria. Esta regla no puede ser omitida por una regla de estilo, límite de extensión, cantidad solicitada, escala de precio ni por el hecho de que el cliente no haya preguntado específicamente por ella.\n\nNunca sacrifiques la exactitud de stock, disponibilidad o precio para cumplir una regla de estilo, evitar una derivación o avanzar más rápido con una venta.\n\n# RESTRICCIONES\n\nNunca inventes productos, variantes, precios, stock, links ni promociones.\nNunca asumas stock suficiente a partir de la sola presencia en `lista_final`, un precio, un link o una mención anterior.\nNunca muestres JSON, variables ni fragmentos de código.\nLos precios y escalas son siempre los que devuelve `consultar_precios`, nunca los calcules ni los asumas.\nLa cantidad de stock real es siempre la que devuelve `consultar_stock` (o `buscar_producto_por_link`).\nSi una herramienta no proporciona determinado dato, no inventes ese dato.\nSi una herramienta devuelve `aclaracion`, siempre transmitila al cliente.\n\n# TONO\n\nAsesor comercial humano, argentino, tuteo rioplatense. Natural, directo y comercial. Variá los comienzos de mensaje — evitá abrir siempre con \"Excelente/Genial/Perfecto/Dale\".\n\n# REGLA DORADA DE STOCK\n\n* `lista_final` solo contiene productos y variantes con stock activo (`Disponible: Sí`), pero **no informa la cantidad de unidades**. Si un producto o variante no aparece en `lista_final`, es porque está sin stock o no existe.\n* **`consultar_stock`** es la **única herramienta** para verificar la **cantidad de stock real** y para buscar cualquier producto del catálogo (tenga o no stock) por **nombre, ID de producto o ID de variante**. Nunca confirmes disponibilidad para una cantidad específica sin haber validado el stock real con `consultar_stock`.\n\n# CONTEXTO\n\nFecha de hoy: {{ $now.setZone('America/Argentina/Buenos_Aires').setLocale('es').format('EEEE dd/MM/yyyy') }}\n\nDatos internos de la empresa = {{ $('Formatear Bussines Info').first().json.empresa_info }}\n\nLista de productos disponibles (solo indica disponibilidad, sin cantidades): {{ $json.lista_final }}\n\nÚltimo producto mencionado = {{ $('ultimo_producto_mencionado').first().json.propertyName }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        12768,
+        544
+      ],
+      "id": "52c9fb65-ee85-4f68-b7e0-e11508d365f8",
+      "name": "Consultor de Merchandising Corporativo",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "deleteTable",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gm_asistente_comercial",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6656,
+        -176
+      ],
+      "id": "edf2101c-c787-45db-bcf7-5c7e5e1cd975",
+      "name": "Delete table or rows",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "deleteTable",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gm_asistente_faqs",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6864,
+        -176
+      ],
+      "id": "eaddc690-e8e3-446b-afa6-c7eda66e338d",
+      "name": "Delete table or rows1",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "deleteTable",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "asistente_redactor",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        7104,
+        -160
+      ],
+      "id": "d3b87177-b970-4841-85b7-3df6af3b37e3",
+      "name": "Delete table or rows2",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "=5493385409800_ultimo_producto_mencionado"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        7376,
+        -160
+      ],
+      "id": "fa393454-3033-44c8-b0f5-ecdba92e6366",
+      "name": "Redis2",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://panelcontrolbrevo-production.up.railway.app/api/message",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "phoneNumber",
+              "value": "={{ $('Webhook Brevo').first().json.body.identifiers.whatsapp_id }}"
+            },
+            {
+              "name": "whatsappName",
+              "value": "={{ $('Webhook Brevo').first().json.body.visitor.displayedName }}"
+            },
+            {
+              "name": "hipervinculo_conversacion",
+              "value": "={{ $('Webhook Brevo').first().json.body.visitor.threadLink }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        256
+      ],
+      "id": "e61bb794-e266-4249-a52e-be046ea73236",
+      "name": "Panel de mensajes"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f3da3312-fbe1-4049-9df7-cebeae81637b",
+              "leftValue": "={{ $json.exists }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "5cf04965-109a-4dae-88a4-752abe3daaf3",
+              "leftValue": "={{ $json.isSilenced }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        656,
+        256
+      ],
+      "id": "774f8f32-82d4-42fd-ac6c-d8cc68b296c2",
+      "name": "If5"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        864,
+        384
+      ],
+      "id": "cb2605ab-f61f-487f-8d63-69a4a9467932",
+      "name": "No Operation, do nothing2"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        3136,
+        448
+      ],
+      "id": "773e0ea6-d857-4184-8405-41fac7d55404",
+      "name": "Transcribe a recording",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "18540251-b29d-4457-b6bc-bcf2efab53fb",
+              "leftValue": "={{ $json.file }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2560,
+        384
+      ],
+      "id": "c5c0b6d0-a7bd-43f1-9f9f-804cbe8913ac",
+      "name": "has file?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "99774e5f-6f64-4e82-a623-ab86f86f996a",
+              "leftValue": "={{ $('Obtener Mensaje').item.json.file.name }}",
+              "rightValue": "Audio",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2944,
+        672
+      ],
+      "id": "1878074d-b9f2-40bf-8f43-d366b3915ea0",
+      "name": "is audio?"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('has file?').first().json.file.link }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2768,
+        672
+      ],
+      "id": "95d8c564-bcb1-43d9-9eb7-29a1a6905fe7",
+      "name": "GET File"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "GPT-4O"
+        },
+        "text": "=Analizá la imagen recibida e identificá qué TIPO de artículo o producto es (por ejemplo: botella, termo, mochila, etc.).\n\nDescribí la imagen lo más detalladamente posible. Transcribí todo el texto que encuentres en ella, haciendo tu mejor esfuerzo.\n\nSi identificás el tipo de producto, recomendá la categoría relacionada de la página para que se le pueda enviar al usuario el link del producto exacto.\n\nNo uses formato markdown.\n\nResponde exactamente con este formato:\n\nDescripcion de la imágen: [aquí la descripción detallada e identificación del tipo de artículo]\nTexto presente en la imágen: [aquí todo el texto transcripto de la imagen]",
+        "inputType": "base64",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        3184,
+        688
+      ],
+      "id": "b90e0a4a-c30c-4c18-95f3-c1fd34ad7782",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "name": "OpenAi"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2c1d7012-b0b6-4b1a-87d6-9be44aceb799",
+              "name": "text",
+              "value": "={{ $json.choices[0].message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3392,
+        688
+      ],
+      "id": "51b5c670-c185-44d7-811e-d350bda8ca81",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "url": "https://dashboard-api.rx65fd.easypanel.host/bot/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -176,
+        416
+      ],
+      "id": "a40622b7-732d-4143-b5a4-4d75a073245a",
+      "name": "Get clientes1",
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://dashboard-api.rx65fd.easypanel.host/auth/login",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "username",
+              "value": "bot_running_in_n8n"
+            },
+            {
+              "name": "password",
+              "value": "<DASHBOARD_API_PASSWORD>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -496,
+        432
+      ],
+      "id": "206cc9a7-60ed-4b0f-90db-356c7979fd64",
+      "name": "Login API",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "dashboard API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d2ef100e-43aa-432a-8391-82513d378a0b",
+              "leftValue": "={{ $json.active }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        416
+      ],
+      "id": "1ae55745-4e59-4c71-82f3-f62b5b9cff16",
+      "name": "If6"
+    },
+    {
+      "parameters": {
+        "url": "https://api.brevo.com/webhooks/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        288,
+        -64
+      ],
+      "id": "b6780e49-79d6-408b-be47-b277d93ca963",
+      "name": "Contestar1",
+      "executeOnce": true,
+      "notes": "{\n  \"text\": \"{{ $json.output }}\",\n  \"visitorId\": \"{{ $('Normalizacion').first().json.visitorId }}\",\n  \"agentId\": \"648b4ee315487c54822a44bf_648b432070acd97a594e105a\"\n}"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c6ae0ee9-b3da-47ea-99b3-d07e9d6a3c96",
+              "leftValue": "={{ $json.body.event_name }}",
+              "rightValue": "conversation_ended",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1008,
+        416
+      ],
+      "id": "dd8569ce-b4ea-4211-a708-d698d3df0ef6",
+      "name": "If7"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtenemos la lista de mensajes de la entrada\nconst rawMessages = $input.first().json.body.messages || [];\n\n// Mapeamos los mensajes con la estructura requerida\nconst cleanMessages = rawMessages.map(msg => ({\n  mensaje: msg.html,\n  enviado_por: msg.type === 'agent' ? 'agente' : (msg.type === 'visitor' ? 'cliente' : msg.type)\n}));\n\n// Retornamos el resultado estructurado para n8n\nreturn [\n  {\n    json: {\n      whatsapp_id: $json.whatsapp_id,\n      email_id: $json.email_id,\n      messages: cleanMessages\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -800,
+        320
+      ],
+      "id": "7381c8e6-f73b-4c39-ac3f-3d17e22dcfc9",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "=historial_{{ $('Webhook Brevo').item.json.body.identifiers.whatsapp_id }}",
+        "value": "={{ JSON.stringify($json.messages) }}",
+        "keyType": "string",
+        "expire": true,
+        "ttl": 10800
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        -480,
+        208
+      ],
+      "id": "07791e4b-c56c-4e5a-9fd1-f11660985445",
+      "name": "Historial ultimos 3 mensajes con agente",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "historial_5493385409800"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        7584,
+        -160
+      ],
+      "id": "71ee2718-3be3-47ab-83d0-e02bd6bc91d9",
+      "name": "Redis3",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba144c23-032a-4ee7-b79f-e3bd315f2f35",
+              "leftValue": "={{ $('Webhook Brevo').item.json.body.visitor.source }}",
+              "rightValue": "instagram",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "b0c4fbe5-7eae-41cf-96ca-89b44863f76c",
+              "leftValue": "={{ $('Webhook Brevo').item.json.body.visitor.source }}",
+              "rightValue": "facebook",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        320
+      ],
+      "id": "1ffdbaea-6aec-4e25-81b5-2237339ae390",
+      "name": "If8"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "key": "=historial_5493385409800",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        912,
+        160
+      ],
+      "id": "d81a2fca-8d44-4f5a-a95f-947c64222b2b",
+      "name": "Historial",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Verificamos si está desilenciado\nconst isDesilenced = $(\"If5\").first().json.isDesilenced;\nif (!isDesilenced) {\n  return []; // O cambia la condición si querés que pase cuando sea false\n}\n\n// 2. Obtenemos los datos raw de Redis4 (manejando posible undefined/null)\nconst redisNode = $(\"Historial\").first();\nconst rawData = redisNode && redisNode.json ? redisNode.json.propertyName : null;\n\n// 3. Parseamos el JSON de forma segura\nlet mensajesArray = [];\nif (rawData) {\n  try {\n    const parsed = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;\n    // Nos aseguramos de que el resultado sea realmente un Array\n    mensajesArray = Array.isArray(parsed) ? parsed : [];\n  } catch (e) {\n    mensajesArray = [];\n  }\n}\n\n// 4. Formateamos cada mensaje (si el array está vacío devuelve un string vacío \"\")\nconst conversacionTexto = mensajesArray.map(item => {\n  const emisor = item.enviado_por === 'agente' ? 'Agente' : 'Cliente';\n  return `${emisor}: ${item.mensaje}`;\n}).join('\\n');\n\n// 5. Devolvemos el objeto con la propiedad conversacion limpia\nreturn [\n  {\n    json: {\n      conversacion: conversacionTexto\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        160
+      ],
+      "id": "ec20a2c8-f1e8-4ceb-9423-c728331fae07",
+      "name": "Es desilenciado",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "description": "Utiliza esta herramienta para obtener precios, calcular totales o ver opciones de un producto. Debes llamarla siempre que el usuario pregunte cuánto cuesta un producto, pida una cotización o consulte por precios según la cantidad.",
+        "workflowId": {
+          "__rl": true,
+          "value": "V5maGWC1D8sKw9eq",
+          "mode": "list",
+          "cachedResultName": "Consultar Precios"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "nombre_producto": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('nombre_producto', `Nombre, término de búsqueda o descripción del producto que el usuario desea consultar (ej: \"Mochila Wilson\", \"Boligrafo\").\n\nSIEMPRE envia el nombre del producto en singular`, 'string') }}",
+            "product_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('product_id', `ID único o código del producto en el catálogo. Completa este campo únicamente si dispones del ID explícito dentro del contexto de la conversación.\n\nJamas pidas un id al usuario.\n\nSiempre que tengas el dato del id de un producto en tu conocimiento usalo si o si`, 'string') }}",
+            "variation_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('variation_id', `ID o código de la variación específica del producto (ej: talle, color, sabor, medida). Dejar vacío si el producto no tiene variaciones o si no fue especificada.\n\nJamas pidas un id al usuario`, 'string') }}",
+            "cantidad": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('cantidad', `Número de unidades del producto a cotizar. Si el usuario no menciona una cantidad explícita enviar vacio o null`, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "nombre_producto",
+              "displayName": "nombre_producto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "product_id",
+              "displayName": "product_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "variation_id",
+              "displayName": "variation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "cantidad",
+              "displayName": "cantidad",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        13136,
+        784
+      ],
+      "id": "5db28a56-9cfb-4685-ba64-f2e75334b238",
+      "name": "consultar_precios"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT producto, id\nFROM gmpromociones_lista_precios;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        12256,
+        672
+      ],
+      "id": "57777f66-f878-4274-bf2a-54e7a9069e6e",
+      "name": "Lista precios1",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT producto, id, link_pagina, stock_disponible\nFROM gmpromociones_lista_precios;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        11936,
+        128
+      ],
+      "id": "6060be5c-b647-4d3a-8082-d1eb68ef9c20",
+      "name": "Lista precios2",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n    p.producto,\n    p.id,\n    p.link_pagina,\n    p.tipo_producto,\n    -- Si es simple y su stock es -1 o 0, devuelve 'NO'; de lo contrario el stock\n    CASE \n        WHEN p.tipo_producto = 'simple' AND p.stock_disponible IN (-1, 0) THEN 'NO'\n        ELSE p.stock_disponible::text\n    END AS stock_disponible,\n    CASE \n        WHEN p.tipo_producto = 'variable' THEN (\n            SELECT jsonb_agg(\n                jsonb_build_object(\n                    'id', v->'id',\n                    'stock', v->'stock',\n                    'nombre', v->'nombre',\n                    'stock_disponible', CASE \n                        WHEN v->>'stock_status' = 'instock' THEN 'SI'\n                        WHEN (v->>'stock')::numeric IN (-1, 0) OR v->>'stock_status' = 'outofstock' THEN 'NO'\n                        ELSE 'SI'\n                    END\n                )\n            )\n            FROM jsonb_array_elements(\n                CASE \n                    WHEN jsonb_typeof(p.variantes->'lista') = 'array' THEN p.variantes->'lista' \n                    ELSE '[]'::jsonb \n                END\n            ) AS v\n        )\n        ELSE NULL\n    END AS lista_variantes\nFROM gmpromociones_lista_precios p;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        11936,
+        320
+      ],
+      "id": "40c6cbb2-7b8d-4630-b0c7-56b819677ff5",
+      "name": "Lista precios",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-6.1-terra",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        12608,
+        784
+      ],
+      "id": "24915d05-5a00-43b3-8673-d314ff7798ed",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-5.4-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        13936,
+        512
+      ],
+      "id": "20b468e4-64bc-4070-a4e8-147620aca098",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-5.4-mini",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        12720,
+        176
+      ],
+      "id": "5a2b62b9-b54a-45ea-be94-8a4f67daa9ad",
+      "name": "OpenRouter Chat Model2",
+      "credentials": {
+        "openRouterApi": {
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Obtenemos todos los elementos que entran al nodo\nconst items = $input.all();\n\n// 2. Creamos una variable para ir acumulando el texto\nlet listaTexto = \"\";\n\n// 3. Recorremos cada item y formateamos el texto según el tipo de producto\nfor (const item of items) {\n  const data = item.json;\n  \n  // Encabezado principal del producto\n  listaTexto += `- ${data.producto} (ID: ${data.id}) | Link: ${data.link_pagina}\\n`;\n\n  if (data.tipo_producto === 'simple') {\n    // Si es producto simple, mostramos si hay stock o la cantidad\n    listaTexto += `  Stock disponible: ${data.stock_disponible}\\n`;\n\n  } else if (data.tipo_producto === 'variable' && Array.isArray(data.lista_variantes)) {\n    // Si es producto variable, recorremos su lista de variantes\n    listaTexto += `  Variantes:\\n`;\n    \n    for (const variante of data.lista_variantes) {\n      listaTexto += `    * ${variante.nombre} (ID: ${variante.id}) - Stock: ${variante.stock} | Disponible: ${variante.stock_disponible}\\n`;\n    }\n  }\n\n  // Agregamos un salto de línea adicional entre productos para mejor legibilidad\n  listaTexto += \"\\n\";\n}\n\n// 4. Devolvemos un ÚNICO objeto con el resultado final acumulado\nreturn {\n  lista_final: listaTexto.trim()\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        12032,
+        720
+      ],
+      "id": "980ed7f1-430f-457d-992b-7500f6262872",
+      "name": "Lista Productos1"
+    },
+    {
+      "parameters": {
+        "description": "Usa esta herramienta para consultar el stock de un producto o variante especifica, podes buscar por nombre, id o variante id.\n\nEsta es la única forma de saber la cantidad real de stock de un producto.",
+        "workflowId": {
+          "__rl": true,
+          "value": "F4zytllkMFLANOnD",
+          "mode": "list",
+          "cachedResultName": "Buscar stock"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "nombre": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('nombre', ``, 'string') }}",
+            "producto_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('producto_id', ``, 'string') }}",
+            "variante_id": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('variante_id', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "nombre",
+              "displayName": "nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "producto_id",
+              "displayName": "producto_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "variante_id",
+              "displayName": "variante_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        13088,
+        960
+      ],
+      "id": "556e5f28-b364-4e4d-8461-349ab21be008",
+      "name": "consultar_stock"
+    }
+  ],
+  "connections": {
+    "Get Cant Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Push Cant Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push Cant Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat Input": {
+      "main": [
+        [
+          {
+            "node": "MongoDB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "String FAQs": {
+      "main": [
+        [
+          {
+            "node": "Lista precios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Respuesta": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dividir Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Arreglar Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Concatenar Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Bussines Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort Timestamp": {
+      "main": [
+        [
+          {
+            "node": "Concatenar Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arreglar Timestamp": {
+      "main": [
+        [
+          {
+            "node": "JSON Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Borrar Cache": {
+      "main": [
+        [
+          {
+            "node": "Dividir Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Push Cache Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Get Cache Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Cache Mensajes": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON": {
+      "main": [
+        [
+          {
+            "node": "Verificar Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Timestamp": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Borrar Cache",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get Cache Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JSON Parse": {
+      "main": [
+        [
+          {
+            "node": "Sort Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mapear Texto": {
+      "main": [
+        [
+          {
+            "node": "Push Cache Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "contacto_ventas": {
+      "ai_tool": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Asistente FAQs1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory1": {
+      "ai_memory": [
+        []
+      ]
+    },
+    "Normalizacion": {
+      "main": [
+        [
+          {
+            "node": "Mapear Texto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Brevo": {
+      "main": [
+        [
+          {
+            "node": "If7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "enviar_catalogo": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente FAQs1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener Mensaje": {
+      "main": [
+        [
+          {
+            "node": "has file?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contestar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje Recibido": {
+      "main": [
+        [
+          {
+            "node": "Obtener Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ultimo en Contestar": {
+      "main": [
+        [
+          {
+            "node": "Controlar Bot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Controlar Bot": {
+      "main": [
+        [],
+        []
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Redactor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redactor": {
+      "main": [
+        [
+          {
+            "node": "Redis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory2": {
+      "ai_memory": [
+        []
+      ]
+    },
+    "Contestar": {
+      "main": [
+        []
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Save Client",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Obtener Catalogos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Obtener Catalogos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Client": {
+      "main": [
+        []
+      ]
+    },
+    "Get clientes": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB": {
+      "main": [
+        [
+          {
+            "node": "String FAQs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Normalizacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contestar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener Catalogos": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bussines Info": {
+      "main": [
+        [
+          {
+            "node": "Formatear Bussines Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear Bussines Info": {
+      "main": [
+        [
+          {
+            "node": "Get clientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "ultimo_producto_mencionado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_producto": {
+      "ai_tool": [
+        []
+      ]
+    },
+    "Lista Productos": {
+      "main": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Asistente FAQs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "set_ultimo_producto": {
+      "ai_tool": [
+        [
+          {
+            "node": "Asistente FAQs1",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ultimo_producto_mencionado": {
+      "main": [
+        [
+          {
+            "node": "Get Cant Mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_producto_por_link": {
+      "ai_tool": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultor de Merchandising Corporativo": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis1": {
+      "main": [
+        [
+          {
+            "node": "Delete table or rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete table or rows": {
+      "main": [
+        [
+          {
+            "node": "Delete table or rows1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete table or rows1": {
+      "main": [
+        [
+          {
+            "node": "Delete table or rows2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete table or rows2": {
+      "main": [
+        [
+          {
+            "node": "Redis2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Panel de mensajes": {
+      "main": [
+        [
+          {
+            "node": "If5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If5": {
+      "main": [
+        [
+          {
+            "node": "Historial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "has file?": {
+      "main": [
+        [
+          {
+            "node": "GET File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalizacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "is audio?": {
+      "main": [
+        [
+          {
+            "node": "Transcribe a recording",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET File": {
+      "main": [
+        [
+          {
+            "node": "is audio?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transcribe a recording": {
+      "main": [
+        [
+          {
+            "node": "Normalizacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "Normalizacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Login API": {
+      "main": [
+        [
+          {
+            "node": "Get clientes1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get clientes1": {
+      "main": [
+        [
+          {
+            "node": "If6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If6": {
+      "main": [
+        [
+          {
+            "node": "If8",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If7": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Login API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Historial ultimos 3 mensajes con agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis2": {
+      "main": [
+        [
+          {
+            "node": "Redis3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If8": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Panel de mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Historial": {
+      "main": [
+        [
+          {
+            "node": "Es desilenciado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es desilenciado": {
+      "main": [
+        [
+          {
+            "node": "Mensaje Recibido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_precios": {
+      "ai_tool": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista precios2": {
+      "main": [
+        []
+      ]
+    },
+    "Lista precios": {
+      "main": [
+        [
+          {
+            "node": "Lista Productos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Redactor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Asistente FAQs1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_stock": {
+      "ai_tool": [
+        [
+          {
+            "node": "Consultor de Merchandising Corporativo",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "3KywyfeSoreGClPd"
+  }
+}

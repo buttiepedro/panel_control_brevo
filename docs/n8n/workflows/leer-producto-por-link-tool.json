@@ -1,0 +1,213 @@
+{
+  "createdAt": "2026-06-22T11:40:57.551Z",
+  "updatedAt": "2026-07-06T12:50:01.000Z",
+  "id": "07qijSoyR3Qbu59c",
+  "name": "Leer producto por link - Tool",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "link"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        272,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "link_pagina",
+              "condition": "LIKE",
+              "value": "={{ $json.link }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        496,
+        352
+      ],
+      "id": "7c82e9ca-19da-4367-823c-ae6692711b2e",
+      "name": "Select rows from a table",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c906d420-26d2-46a6-9e8f-b286a52ecda1",
+              "name": "producto",
+              "value": "={{ $json.producto }}",
+              "type": "string"
+            },
+            {
+              "id": "f3daa721-f39f-4855-a0c9-60143753c0aa",
+              "name": "precio",
+              "value": "={{ $json.precio }}",
+              "type": "string"
+            },
+            {
+              "id": "dc316dd2-ef56-4b6b-8dc4-30155ed35af7",
+              "name": "descripcion",
+              "value": "={{ $json.descripcion }}",
+              "type": "string"
+            },
+            {
+              "id": "851dbd39-18c2-4720-8b6e-a61edcf4f232",
+              "name": "variantes",
+              "value": "={{ $json.variantes.lista }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        432
+      ],
+      "id": "daba48c3-541d-4ff5-a40f-31e9b18a74fb",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3e6e76d0-412e-4b7b-8237-6b792f682bd8",
+              "leftValue": "={{ $json }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        704,
+        352
+      ],
+      "id": "7fa15869-91cb-4df2-be7c-b00d42755e61",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f6b3e70e-8695-4141-ac14-c4ac4d116df8",
+              "name": "Respuesta",
+              "value": "No encontré el producto que corresponde a ese link",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        256
+      ],
+      "id": "f81830d3-d6c7-457f-9557-f57d7ba8cbfd",
+      "name": "Edit Fields1"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
