@@ -64,4 +64,6 @@ api.put('/settings', validatePassword, async (req, res) => {
   }
 });
 
+api.use(require('./knowledgeRoutes'));
+
 module.exports = { webhook, api };

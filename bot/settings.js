@@ -15,7 +15,7 @@ const Setting = mongoose.models.Setting || mongoose.model('Setting', settingSche
 const GROUPS = [
   { id: 'bot', label: 'Bot', description: 'Comportamiento general del asistente.' },
   { id: 'brevo', label: 'Brevo', description: 'Conexión con Brevo Conversations para leer y enviar mensajes.' },
-  { id: 'dashboard', label: 'dashboard-api', description: 'Interruptor global del bot, clientes, catálogos, FAQs y datos de la empresa.' },
+  { id: 'business', label: 'Datos de la empresa', description: 'El bot los usa para completar respuestas (dirección, horarios, contacto).' },
   { id: 'models', label: 'Modelos de IA', description: 'Todos los modelos se llaman directo a la API de OpenAI.' },
   { id: 'sync', label: 'Sincronización de catálogo', description: 'Importación diaria desde WooCommerce y precios.json.' },
   { id: 'advanced', label: 'Avanzado', description: 'Valores técnicos. Cambiar solo si se sabe qué hacen.' },
@@ -42,16 +42,24 @@ const FIELDS = [
   { key: 'errorWebhookUrl', group: 'bot', type: 'url', label: 'Webhook de alertas de error', default: '',
     help: 'Opcional. Recibe un POST con el detalle de cada error.' },
 
+  { key: 'businessName', group: 'business', type: 'text', label: 'Nombre', default: 'GM Promociones' },
+  { key: 'businessDescription', group: 'business', type: 'text', label: 'Descripción', default: '' },
+  { key: 'businessAddress', group: 'business', type: 'text', label: 'Dirección', default: '' },
+  { key: 'businessCity', group: 'business', type: 'text', label: 'Ciudad', default: '' },
+  { key: 'businessCountry', group: 'business', type: 'text', label: 'País', default: '' },
+  { key: 'businessPhone', group: 'business', type: 'text', label: 'Teléfono', default: '' },
+  { key: 'businessWhatsapp', group: 'business', type: 'text', label: 'WhatsApp', default: '' },
+  { key: 'businessEmail', group: 'business', type: 'text', label: 'Email', default: '' },
+  { key: 'businessWebsite', group: 'business', type: 'url', label: 'Sitio web', default: '' },
+  { key: 'businessMapsUrl', group: 'business', type: 'url', label: 'Google Maps', default: '' },
+  { key: 'businessHours', group: 'business', type: 'text', label: 'Horario de atención', default: '' },
+  { key: 'businessFoundedYear', group: 'business', type: 'text', label: 'Año de fundación', default: '' },
+
   { key: 'brevoApiKey', group: 'brevo', type: 'secret', label: 'API key', default: '' },
   { key: 'brevoAgentId', group: 'brevo', type: 'text', label: 'ID del agente bot', default: '',
     help: 'agentId con el que se firman los mensajes del bot.' },
   { key: 'brevoBaseUrl', group: 'brevo', type: 'url', label: 'URL de la API', default: 'https://api.brevo.com/v3' },
 
-  { key: 'dashboardApiUrl', group: 'dashboard', type: 'url', label: 'URL', default: 'https://dashboard-api.rx65fd.easypanel.host' },
-  { key: 'dashboardApiUser', group: 'dashboard', type: 'text', label: 'Usuario', default: 'bot_running_in_n8n' },
-  { key: 'dashboardApiPassword', group: 'dashboard', type: 'secret', label: 'Contraseña', default: '' },
-  { key: 'dashboardApiKey', group: 'dashboard', type: 'secret', label: 'API key', default: '',
-    help: 'Se envía en el header x-api-key. Es la misma que usa n8n en la credencial "Header Auth".' },
 
   { key: 'openaiApiKey', group: 'models', type: 'secret', label: 'API key de OpenAI', default: '',
     help: 'Se usa para los tres agentes, la transcripción de audios y el análisis de imágenes.' },

@@ -58,7 +58,7 @@ test('historial de conversation_ended', () => {
 });
 
 test('catálogos y FAQs con el formato de n8n', () => {
-  assert.match(context.formatCatalogs([{ nombre: 'Mates', atributos: { 'Descripción': 'd' }, link: 'L' }]), /CATÁLOGO 1\nNombre: Mates\nDescripción: d\nLink: L/);
+  assert.match(context.formatCatalogs([{ nombre: 'Mates', descripcion: 'd', link: 'L' }]), /CATÁLOGO 1\nNombre: Mates\nDescripción: d\nLink: L/);
   assert.equal(context.formatFaqs([{ question: 'q', answer: 'a' }]), 'Pregunta: q\nRespuesta: a');
 });
 

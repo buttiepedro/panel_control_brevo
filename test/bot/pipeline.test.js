@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 const llm = require('../../bot/clients/llm');
 const memory = require('../../bot/memory');
 const brevo = require('../../bot/clients/brevo');
-const dashboardApi = require('../../bot/clients/dashboardApi');
 const context = require('../../bot/context');
 const conversations = require('../../services/conversations');
 const BotRun = require('../../models/BotRun');
@@ -27,8 +26,6 @@ beforeEach(() => {
   stub(memory, 'loadHistory', async () => []);
   stub(memory, 'saveTurn', async (table) => { log.saved.push(table); });
   stub(brevo, 'sendMessage', async (msg) => { log.sent.push(msg); });
-  stub(dashboardApi, 'findClient', async () => null);
-  stub(dashboardApi, 'createClient', async (phone) => { log.created.push(phone); });
   stub(context, 'getBusinessInfo', async () => 'Nombre: GM');
   stub(context, 'getFaqs', async () => 'Pregunta: x');
   stub(context, 'getCatalogsText', async () => 'CATÁLOGO 1');
@@ -66,7 +63,7 @@ afterEach(() => {
 
 const batch = (text) => [[{ message: text }], { text, last: { visitorId: 'v1', message: text } }];
 
-test('modo live: deriva, responde por Brevo, guarda memoria y alta de cliente', async () => {
+test('modo live: deriva, responde por Brevo y guarda memoria', async () => {
   settings.setForTests({ mode: 'live' });
   await pipeline.processBatch('5493511111111', ...batch('quiero 100 mates'));
   assert.equal(savedRun.error, undefined);
@@ -74,7 +71,6 @@ test('modo live: deriva, responde por Brevo, guarda memoria y alta de cliente', 
   assert.equal(log.derived.length, 1);
   assert.equal(log.derived[0].derivationReason, 'Quiere 100 mates');
   assert.equal(log.derived[0].lastUserMessage, 'quiero 100 mates');
-  assert.deepEqual(log.created, ['5493511111111']);
   assert.deepEqual(log.saved, ['gm_asistente_comercial'], 'solo el comercial tiene memoria, como en n8n');
   assert.deepEqual(log.lastMsg, ['quiero 100 mates']);
   assert.ok(log.models.includes('gpt-6.1-terra'));
@@ -88,11 +84,10 @@ test('modo sombra: no envía, no deriva, no escribe memoria; registra lo que har
   assert.deepEqual(log.sent, []);
   assert.deepEqual(log.derived, []);
   assert.deepEqual(log.saved, []);
-  assert.deepEqual(log.created, []);
   assert.equal(savedRun.sent, false);
   assert.equal(savedRun.output, 'Ya le pasé toda la información a un asesor.');
   const types = savedRun.effects.map((e) => `${e.type}:${e.live}`);
-  assert.deepEqual(types.sort(), ['brevo_send:false', 'dashboard_create_client:false', 'derivation:false']);
+  assert.deepEqual(types.sort(), ['brevo_send:false', 'derivation:false']);
 });
 
 test('si la conversación se silenció mientras se esperaba, no responde', async () => {
@@ -100,14 +95,6 @@ test('si la conversación se silenció mientras se esperaba, no responde', async
   status = { exists: true, isSilenced: true };
   await pipeline.processBatch('5493511111111', ...batch('hola'));
   assert.equal(savedRun.skippedReason, 'silenciado');
-  assert.deepEqual(log.sent, []);
-});
-
-test('cliente con bot desactivado no recibe respuesta', async () => {
-  settings.setForTests({ mode: 'live' });
-  dashboardApi.findClient = async () => ({ telefono: '549', bot: false });
-  await pipeline.processBatch('5493511111111', ...batch('hola'));
-  assert.equal(savedRun.skippedReason, 'bot_desactivado_cliente');
   assert.deepEqual(log.sent, []);
 });
 

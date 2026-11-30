@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Modal from './Modal';
+import KnowledgeEditor from './KnowledgeEditor';
 import { fetchSettings, saveSettings } from '../lib/api';
 
 const MODE_LABELS = { off: 'Apagado', shadow: 'Sombra', live: 'Activo' };
@@ -290,6 +291,12 @@ export default function SettingsPage({ password, onDirtyChange, onToast }) {
       <StoresCard stores={data.stores} />
 
       {fieldsByGroup.map((group) => {
+        const extra = group.id === 'business' ? (
+          <React.Fragment key="knowledge">
+            <KnowledgeEditor resource="faqs" password={password} onToast={onToast} />
+            <KnowledgeEditor resource="catalogs" password={password} onToast={onToast} />
+          </React.Fragment>
+        ) : null;
         const content = (
           <div className="settings-grid">
             {group.fields.map((field) => (
@@ -315,13 +322,16 @@ export default function SettingsPage({ password, onDirtyChange, onToast }) {
           );
         }
         return (
-          <section key={group.id} className="settings-card" aria-labelledby={`group-${group.id}`}>
-            <header>
-              <h3 id={`group-${group.id}`} className="settings-card-title">{group.label}</h3>
-              <p className="settings-muted">{group.description}</p>
-            </header>
-            {content}
-          </section>
+          <React.Fragment key={group.id}>
+            <section className="settings-card" aria-labelledby={`group-${group.id}`}>
+              <header>
+                <h3 id={`group-${group.id}`} className="settings-card-title">{group.label}</h3>
+                <p className="settings-muted">{group.description}</p>
+              </header>
+              {content}
+            </section>
+            {extra}
+          </React.Fragment>
         );
       })}
 

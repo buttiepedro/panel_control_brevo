@@ -149,6 +149,8 @@ corregidos están en [`docs/n8n/FLUJO.md`](docs/n8n/FLUJO.md).
   - Sombra: procesa todo pero no envía mensajes, no deriva, no escribe memoria
     ni claves Redis de n8n. Guarda lo que habría respondido en la colección `botruns`.
   - Activo: reemplaza a n8n.
+- FAQs, catálogos y datos de la empresa también se editan en Configuración; el bot ya
+  no depende del tablero de dashboard-api.
 - Modelos: los tres agentes, audios e imágenes usan la API de OpenAI directamente,
   con una sola API key.
 - `GET /api/bot/runs?phone=&limit=` (con `x-api-password`): últimas corridas, para

@@ -22,7 +22,6 @@ function getConfig() {
     redisPrefix: s.mode === 'shadow' ? 'shadow:' : '',
 
     brevo: { apiKey: s.brevoApiKey, agentId: s.brevoAgentId, baseUrl: s.brevoBaseUrl },
-    dashboardApi: { url: s.dashboardApiUrl, user: s.dashboardApiUser, password: s.dashboardApiPassword, apiKey: s.dashboardApiKey },
     redisUrl: process.env.REDIS_URL || '',
     postgresUrl: process.env.BOT_POSTGRES_URL || '',
 
@@ -46,6 +45,21 @@ function getConfig() {
       wcConsumerSecret: s.wcConsumerSecret,
       preciosJsonUrl: s.preciosJsonUrl,
       crons: { productos: s.cronProductos, variantes: s.cronVariantes, precios: s.cronPrecios },
+    },
+
+    business: {
+      name: s.businessName,
+      description: s.businessDescription,
+      address: s.businessAddress,
+      city: s.businessCity,
+      country: s.businessCountry,
+      phone: s.businessPhone,
+      whatsapp: s.businessWhatsapp,
+      email: s.businessEmail,
+      website: s.businessWebsite,
+      maps_url: s.businessMapsUrl,
+      business_hours: s.businessHours,
+      founded_year: s.businessFoundedYear,
     },
 
     errorWebhookUrl: s.errorWebhookUrl,

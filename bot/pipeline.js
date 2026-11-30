@@ -3,7 +3,6 @@
 const { getConfig } = require('./config');
 const { getRedis } = require('./clients/stores');
 const brevo = require('./clients/brevo');
-const dashboardApi = require('./clients/dashboardApi');
 const context = require('./context');
 const { messageToText } = require('./media');
 const { createDebouncer } = require('./debounce');
@@ -55,7 +54,6 @@ async function handleEvent(body) {
     return 'historial_guardado';
   }
 
-  if (!(await dashboardApi.isBotActive())) return 'bot_inactivo_global';
   if (cfg.ignoredSources.includes(visitor.source)) return `fuente_ignorada:${visitor.source}`;
 
   const status = live
@@ -117,14 +115,8 @@ async function processBatch(phone, entries, { text, last }) {
       return;
     }
 
-    const client = await dashboardApi.findClient(phone);
-    if (!client) {
-      run.effects.push({ type: 'dashboard_create_client', live });
-      if (live) await dashboardApi.createClient(phone);
-    } else if (client.bot === false) {
-      run.skippedReason = 'bot_desactivado_cliente';
-      return;
-    }
+    // El interruptor global es el modo del bot y el corte por cliente es silenciar la
+    // conversación en el panel (en n8n ambos venían de dashboard-api).
 
     const conversation = status.isDesilenced ? await context.getHistory(phone) : '';
     const ctxData = await loadAgentContext(phone, cfg.redisPrefix);

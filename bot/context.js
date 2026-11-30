@@ -1,7 +1,9 @@
 // Contexto que se inyecta a los agentes: empresa, FAQs, catálogos, lista de
 // productos con stock, último producto mencionado e historial tras un asesor.
+// Empresa, FAQs y catálogos se editan en Configuración del panel.
 const { getRedis } = require('./clients/stores');
-const dashboardApi = require('./clients/dashboardApi');
+const { getConfig } = require('./config');
+const { BotFaq, BotCatalog } = require('../models/Knowledge');
 const catalog = require('./catalog');
 
 const CACHE_TTL_MS = 60 * 1000;
@@ -49,7 +51,7 @@ function formatCatalogs(items) {
   return items.map((c, index) => `
 CATÁLOGO ${index + 1}
 Nombre: ${c.nombre}
-Descripción: ${(c.atributos && c.atributos['Descripción']) || ''}
+Descripción: ${c.descripcion || ''}
 Link: ${c.link}
 `).join('\n-------------------\n');
 }
@@ -77,12 +79,16 @@ function historyFromWebhook(body) {
   }));
 }
 
-// FAQs y datos de la empresa: se editan en el dashboard de GM (dashboard-api).
-const getBusinessInfo = () => cached('business', async () => formatBusinessInfo(await dashboardApi.getBusiness()));
+const getBusinessInfo = async () => formatBusinessInfo(getConfig().business);
 
-const getFaqs = () => cached('faqs', async () => formatFaqs(await dashboardApi.getFaqs()));
+// Solo FAQs activas, en el orden definido en Configuración.
+const getFaqs = () => cached('faqs', async () => formatFaqs(
+  await BotFaq.find({ active: true }).sort({ order: 1, createdAt: 1 }).lean(),
+));
 
-const getCatalogsText = () => cached('catalogs', async () => formatCatalogs(await dashboardApi.getCatalogs()));
+const getCatalogsText = () => cached('catalogs', async () => formatCatalogs(
+  await BotCatalog.find().sort({ order: 1, createdAt: 1 }).lean(),
+));
 
 const getListaFinal = () => cached('lista', async () => catalog.buildListaFinal(await catalog.fetchListaRows()));
 

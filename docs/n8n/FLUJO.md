@@ -198,10 +198,11 @@ Cambios deliberados respecto de n8n:
   `gpt-5.4-mini` (FAQs y redactor), editables en Configuración.
 - Parámetros en Mongo, editables desde el panel (botón Configuración), no en `.env`.
   Excepción: las conexiones a Redis y Postgres del bot van por variables de entorno en Railway.
-- FAQs y datos de la empresa se leen de dashboard-api (`/faqs/`, `/business/`), donde se
-  editan desde el dashboard de GM; n8n los leía de su Mongo. Solo FAQs activas, por orden.
-- dashboard-api exige el header `x-api-key` en todas las llamadas (en n8n venía en la
-  credencial "Header Auth"); se carga en Configuración.
+- El bot ya no usa dashboard-api. FAQs, catálogos y datos de la empresa se editan en
+  Configuración del panel (colecciones `bot_faqs`, `bot_catalogs` y parámetros `business*`),
+  importados una vez desde el Mongo del tablero. El interruptor global del bot es el modo
+  en Configuración y el corte por cliente es silenciar la conversación en el panel.
+  No se registran clientes nuevos en el tablero (en n8n casi no ocurría: había 2).
 - El estado de silencio se vuelve a chequear al responder el lote (si un asesor silenció
   mientras se esperaba, no se responde).
 - La clave Redis `{phone}_gm_agente_respondiendo` ya no se escribe: nada la leía.

@@ -63,3 +63,37 @@ export async function saveSettings(values, password) {
   });
   return parseResponse(response);
 }
+
+// FAQs y catálogos del bot (resource: 'faqs' | 'catalogs').
+export async function fetchKnowledge(resource, password) {
+  const response = await fetch(`${API_BASE}/bot/${resource}`, { headers: buildHeaders(password) });
+  return parseResponse(response);
+}
+
+export async function createKnowledge(resource, item, password) {
+  const response = await fetch(`${API_BASE}/bot/${resource}`, {
+    method: 'POST', headers: buildHeaders(password, true), body: JSON.stringify(item),
+  });
+  return parseResponse(response);
+}
+
+export async function updateKnowledge(resource, id, item, password) {
+  const response = await fetch(`${API_BASE}/bot/${resource}/${encodeURIComponent(id)}`, {
+    method: 'PUT', headers: buildHeaders(password, true), body: JSON.stringify(item),
+  });
+  return parseResponse(response);
+}
+
+export async function deleteKnowledge(resource, id, password) {
+  const response = await fetch(`${API_BASE}/bot/${resource}/${encodeURIComponent(id)}`, {
+    method: 'DELETE', headers: buildHeaders(password),
+  });
+  return parseResponse(response);
+}
+
+export async function reorderKnowledge(resource, ids, password) {
+  const response = await fetch(`${API_BASE}/bot/${resource}/order`, {
+    method: 'PUT', headers: buildHeaders(password, true), body: JSON.stringify({ ids }),
+  });
+  return parseResponse(response);
+}
