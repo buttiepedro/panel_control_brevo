@@ -2,10 +2,6 @@ import React from 'react';
 
 export default function Header({ onRefresh, onLogout, theme, onToggleTheme, view, onToggleSettings }) {
   const inSettings = view === 'settings';
-  const handleDashboardClick = () => {
-    window.open('https://dashboard-frontend.rx65fd.easypanel.host/', '_blank');
-  };
-
   return (
     <header className="header">
       <div className="header-title-box">
@@ -20,9 +16,6 @@ export default function Header({ onRefresh, onLogout, theme, onToggleTheme, view
           title={theme === 'dark' ? 'Cambiar a modo papel cálido' : 'Cambiar a modo oscuro'}
         >
           {theme === 'dark' ? 'Claro' : 'Oscuro'}
-        </button>
-        <button type="button" className="header-btn" onClick={handleDashboardClick}>
-          Dashboard ↗
         </button>
         {!inSettings && (
           <button type="button" className="header-btn" onClick={onRefresh}>
