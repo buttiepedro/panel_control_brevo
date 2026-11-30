@@ -1,0 +1,117 @@
+{
+  "createdAt": "2026-04-15T12:28:22.615Z",
+  "updatedAt": "2026-05-04T18:56:37.000Z",
+  "id": "wJUNI6oCRnyEbR8H",
+  "name": "Enviar Catalogo",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "link"
+            },
+            {
+              "name": "conversationId"
+            },
+            {
+              "name": "visitorId"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        256,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/conversations/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n\"text\": \"{{ 'https://drive.google.com/uc?export=download&id=' + $('When Executed by Another Workflow').first().json.link.split('/d/')[1].split('/')[0] }}\",\n\"visitorId\": \"{{ $('When Executed by Another Workflow').first().json.visitorId }}\",\n\"agentId\": \"648b4ee315487c54822a44bf_648b432070acd97a594e105a\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        352
+      ],
+      "id": "fd948417-a858-4cce-acf8-35faac37dd44",
+      "name": "Contestar",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "90bd3677-8b98-4c82-9477-62c196d0beba",
+              "name": "respuesta",
+              "value": "link del presupuesto enviado",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1104,
+        336
+      ],
+      "id": "261426e8-3420-4770-adda-1ba0c4c9cc5a",
+      "name": "Edit Fields"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Contestar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contestar": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,595 @@
+{
+  "createdAt": "2026-03-25T16:48:00.788Z",
+  "updatedAt": "2026-11-17T17:10:15.000Z",
+  "id": "e8IrYzc4i1LOK66z",
+  "name": "Derivar con persona real",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "58e96f66-1674-438e-8fe6-8d01f10180e4",
+              "name": "Respuesta",
+              "value": "La conversacion ya ha sido derivada, un asistente se comunicara con el cliente lo antes posible!! ",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        848
+      ],
+      "id": "bf8473a3-c377-4b58-890d-f6a90f51aca7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.total }}",
+                    "rightValue": 1000000,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lt"
+                    },
+                    "id": "5be5a80f-43f6-4a80-bc3c-a36d76c37545"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "agente 1"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "281a7742-15c8-4399-ab95-09f531bbd49a",
+                    "leftValue": "={{ $json.total }}",
+                    "rightValue": 3000000,
+                    "operator": {
+                      "type": "number",
+                      "operation": "lte"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "agente 2"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dbc23321-49a2-43ec-8890-2cf735d86d71",
+                    "leftValue": "={{ $json.total }}",
+                    "rightValue": 3000000,
+                    "operator": {
+                      "type": "number",
+                      "operation": "gt"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "agente 3"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        352,
+        320
+      ],
+      "id": "12121641-2e8c-4654-a111-8f15aae9b31f",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Obtener datos\nconst entrada = $items(\"Entrada\").map(i => i.json);\nconst precios = $items(\"Precios\").map(i => i.json);\n\n// Crear mapa de precios\nconst mapaPrecios = {};\n\nfor (const p of precios) {\n\n  if (!p.producto) continue;\n\n  const nombreProducto = String(p.producto)\n    .toLowerCase()\n    .trim();\n\n  mapaPrecios[nombreProducto] = parseFloat(p.precio);\n}\n\nlet total = 0;\n\n// Recorrer entrada\nfor (const item of entrada) {\n\n  // Detectar nombre según estructura\n  let nombreProducto = \"\";\n\n  if (typeof item.producto === \"string\") {\n    nombreProducto = item.producto;\n\n  } else if (\n    typeof item.producto === \"object\" &&\n    item.producto !== null\n  ) {\n\n    // intenta distintas propiedades\n    nombreProducto =\n      item.producto.producto ||\n      item.producto.nombre ||\n      item.producto.descripcion ||\n      \"\";\n  }\n\n  nombreProducto = String(nombreProducto)\n    .toLowerCase()\n    .trim();\n\n  if (!nombreProducto) {\n    return [\n      {\n        json: {\n          total: 0,\n          error: \"producto inválido\",\n          item\n        }\n      }\n    ];\n  }\n\n  const cantidad = parseFloat(item.cantidad || 0);\n\n  // Validar existencia\n  if (!(nombreProducto in mapaPrecios)) {\n\n    return [\n      {\n        json: {\n          total: 0,\n          error: `no se encuentra ${nombreProducto}`\n        }\n      }\n    ];\n  }\n\n  const precio = mapaPrecios[nombreProducto];\n\n  total += precio * cantidad;\n}\n\n// Resultado\nreturn [\n  {\n    json: {\n      total,\n      error: false\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        416
+      ],
+      "id": "671f5dfc-8f95-41f4-a272-7090aa83b87b",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ac08ffc7-0587-4725-99e6-b860bd2bd879",
+              "leftValue": "={{ $json.otros }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        352
+      ],
+      "id": "640403d8-f41f-4d6b-8ab6-dc710923255f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $('Entrada').first().json.telefono }}_gm_agente_respondiendo",
+        "value": "648b4ee315487c54822a44bf_68111ffb4082a05fa5078952",
+        "expire": true,
+        "ttl": 18000
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        624,
+        80
+      ],
+      "id": "f55c9fc2-3990-4371-89c5-3a20c5e6a06c",
+      "name": "VENTAS 1",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $('Entrada').first().json.telefono }}_gm_agente_respondiendo",
+        "value": "648b4ee315487c54822a44bf_6810f6a6ad478c6a5e040601",
+        "expire": true,
+        "ttl": 18000
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        624,
+        304
+      ],
+      "id": "88f31485-9c9f-41f9-8cfc-de07aaa5f1b1",
+      "name": "VENTAS 2",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/whatsapp/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contactNumbers\": [\n    \"5493515207555\"\n  ],\n  \"senderNumber\": \"5493516158998\",\n  \"templateId\": 21,\n  \"params\": {\n    \"NOMBRE\":\"{{$('Entrada').first().json.nombre_cliente}}\",\n    \"SMS\":\"{{$('Entrada').first().json.telefono}}\",\n    \"CONSULTA\":\"{{$('Entrada').first().json.productos.map(p => `${p.producto} x ${p.cantidad}`).join('\\\\n')}}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        624,
+        560
+      ],
+      "id": "5fccd9b2-5c89-4433-8a4e-2eae2239ca6e",
+      "name": "Template WPP"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -320,
+        416
+      ],
+      "id": "e61c6d33-9c88-40af-8880-9d8bad4fd34a",
+      "name": "Precios",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "consulta"
+            },
+            {
+              "name": "telefono"
+            },
+            {
+              "name": "otros",
+              "type": "boolean"
+            },
+            {
+              "name": "nombre_cliente"
+            },
+            {
+              "name": "fecha"
+            },
+            {
+              "name": "evento"
+            },
+            {
+              "name": "ultimo_mensaje"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "Entrada",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        -128,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "97e18846-83b4-4156-a1da-c928b44d649b",
+              "leftValue": "={{ $json.error.toString() }}",
+              "rightValue": "false",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        416
+      ],
+      "id": "516f6246-2900-4dfc-b563-419ee85edbe3",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "93b604ac-2f20-48b7-adde-103319e392d9",
+              "name": "output",
+              "value": "={{ $json.error }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        272,
+        592
+      ],
+      "id": "4b18d7e4-0813-439d-93dd-bd5a6a32adb1",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "operation": "set",
+        "key": "={{ $('Entrada').first().json.telefono }}_gm_agente_respondiendo",
+        "value": "648b4ee315487c54822a44bf_68111ffb4082a05fa5078952",
+        "expire": true,
+        "ttl": 18000
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        128,
+        848
+      ],
+      "id": "5d8d4191-3714-4feb-9b7c-641be5e89c23",
+      "name": "VENTAS ",
+      "credentials": {
+        "redis": {
+          "name": "Redis"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://panelcontrolbrevo-production.up.railway.app/api/conversations/{{ $('Entrada').item.json.telefono }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-api-password",
+              "value": "<PANEL_ADMIN_PASSWORD>"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"isSilenced\": true,\n  \"silencedBy\": \"bot\",\n  \"derivationReason\": \"{{$('Entrada').first().json.consulta }}\",\n  \"lastUserMessage\": \"{{$('Entrada').first().json.ultimo_mensaje || \"\"}}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        336,
+        848
+      ],
+      "id": "64934280-2a45-46f3-aefd-749238c098eb",
+      "name": "Silencio en panel de control"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/whatsapp/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "api-key",
+              "value": "<BREVO_API_KEY>"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contactNumbers\": [ \"5493512047049\" ],\n  \"senderNumber\": \"5493516158998\",\n  \"templateId\": 37,\n  \"params\": {\n    \"NOMBRE\": {{ JSON.stringify($('Entrada').item.json.nombre_cliente) }},\n    \"TELEFONO\": {{ JSON.stringify($('Entrada').item.json.telefono) }},\n    \"CONSULTA\": {{ JSON.stringify(String($('Entrada').item.json.consulta).replace(/[#$%]/g,'')) }}\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        160,
+        1104
+      ],
+      "id": "c083521b-daf7-4e08-a482-3463f73eb977",
+      "name": "Template WPP2"
+    }
+  ],
+  "connections": {
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "VENTAS 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "VENTAS 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Template WPP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "VENTAS 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Precios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VENTAS 1": {
+      "main": [
+        []
+      ]
+    },
+    "VENTAS 2": {
+      "main": [
+        []
+      ]
+    },
+    "Template WPP": {
+      "main": [
+        []
+      ]
+    },
+    "Precios": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada": {
+      "main": [
+        [
+          {
+            "node": "VENTAS ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VENTAS ": {
+      "main": [
+        [
+          {
+            "node": "Silencio en panel de control",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Silencio en panel de control": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Template WPP2": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

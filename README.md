@@ -132,6 +132,38 @@ derivaciones a partir de `updatedAt`. Validar el flujo real enviando una
 derivación de prueba desde n8n, comprobar su contexto en el panel y marcarla como
 contactada: debe salir de pendientes sin bajar “Derivadas hoy”.
 
+## 🤖 Bot en código (reemplazo del flujo n8n)
+
+El bot "Asistente Comercial" que corría en n8n vive ahora en [`bot/`](bot/) y la
+sincronización de catálogo en [`sync/`](sync/). La especificación funcional y los bugs
+corregidos están en [`docs/n8n/FLUJO.md`](docs/n8n/FLUJO.md).
+
+- Webhook para Brevo: `POST /webhooks/brevo` (con `?token=` si se define el token del webhook).
+- **Todos los parámetros se editan desde el botón "Configuración" del panel** y se
+  guardan en MongoDB (colección `settings`); no se leen del `.env`. Los cambios se
+  aplican al guardar, sin reiniciar. Solo `MONGODB_URI`, `ADMIN_PASSWORD` y `PORT`
+  siguen en el entorno. Las claves no se devuelven al navegador (se muestran enmascaradas).
+- Modo del bot:
+  - Apagado (por defecto): el webhook responde 200 y no hace nada.
+  - Sombra: procesa todo pero no envía mensajes, no deriva, no escribe memoria
+    ni claves Redis de n8n. Guarda lo que habría respondido en la colección `botruns`.
+  - Activo: reemplaza a n8n.
+- Modelos: los tres agentes, audios e imágenes usan la API de OpenAI directamente,
+  con una sola API key.
+- `GET /api/bot/runs?phone=&limit=` (con `x-api-password`): últimas corridas, para
+  comparar con n8n en modo sombra. `GET/PUT /api/bot/settings`: parámetros.
+- Sync de catálogo: se activa desde Configuración; manual con
+  `npm run sync -- productos|variantes|precios|all` (lee la configuración guardada).
+
+### Pasos para el corte
+
+1. En Configuración, cargar claves y conexiones y poner el bot en modo Sombra.
+2. Agregar en Brevo un segundo webhook (mismos eventos que el de n8n) apuntando a
+   `/webhooks/brevo`, y comparar las respuestas en `/api/bot/runs` contra las de n8n.
+3. Corte: desactivar el workflow de n8n y pasar el bot a Activo.
+4. Desactivar los 3 crons de n8n y activar la sincronización automática.
+5. Rotar los secretos que estaban escritos en los nodos de n8n.
+
 ## 🛠️ Desarrollo
 
 ### Frontend (React/Vite)

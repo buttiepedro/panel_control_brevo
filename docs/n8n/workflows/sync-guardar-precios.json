@@ -1,0 +1,284 @@
+{
+  "createdAt": "2026-08-14T12:18:50.959Z",
+  "updatedAt": "2026-09-29T15:51:41.000Z",
+  "id": "Wz32ZHVfUWngVkC5",
+  "name": "Guardar Precios Productos",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -224,
+        16
+      ],
+      "id": "7a6035df-3777-49ee-9fac-f4f0538e20cd",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "TRUNCATE TABLE productos_NewTable CASCADE;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -16,
+        16
+      ],
+      "id": "0345d216-0ccb-4688-9d40-83a60dcbbef8",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://gmpromociones.com.ar/wp-content/uploads/industrial-pricing/precios.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        192,
+        16
+      ],
+      "id": "85608fe9-ea11-4b7d-998f-51a7069e159d",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accedemos al array dentro de la propiedad 'productos'\nconst productos = $input.first().json.productos;\n\nreturn productos.map(prod => ({\n  json: prod\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        16
+      ],
+      "id": "a4fe14ac-6b99-4a37-a0f5-7340c7d20116",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ins_producto AS (\n    INSERT INTO productos_NewTable (\n        sku,\n        product_id,\n        variation_id,\n        nombre_producto,\n        precio_base\n    )\n    VALUES (\n        $1,\n        $2::bigint,\n        NULLIF($3::text, '')::bigint,\n        $4,\n        $5::numeric\n    )\n    ON CONFLICT (sku) DO UPDATE SET\n        product_id = EXCLUDED.product_id,\n        variation_id = EXCLUDED.variation_id,\n        nombre_producto = EXCLUDED.nombre_producto,\n        precio_base = EXCLUDED.precio_base,\n        actualizado_en = CURRENT_TIMESTAMP\n    RETURNING id\n)\nINSERT INTO tiers_NewTable (\n    producto_id,\n    etiqueta,\n    cantidad_desde,\n    cantidad_hasta,\n    precio_unitario\n)\nSELECT \n    p.id,\n    tier->>'etiqueta',\n    COALESCE(NULLIF(TRIM(tier->>'cantidad_desde'), ''), '1')::integer,\n    NULLIF(TRIM(tier->>'cantidad_hasta'), '')::integer,\n    NULLIF(TRIM(tier->>'precio_unitario'), '')::numeric\nFROM ins_producto p\nCROSS JOIN jsonb_array_elements($6::jsonb) AS tier;",
+        "options": {
+          "queryReplacement": "={{ [\n  $json.sku,\n  $json.product_id,\n  $json.variation_id,\n  $json.nombre_producto,\n  $json.precio_base,\n  JSON.stringify($json.tiers)\n] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        608,
+        16
+      ],
+      "id": "93539d1a-13e0-47c5-ab12-3caa2c62c622",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "productos_newtable",
+          "mode": "list",
+          "cachedResultName": "productos_newtable"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        608,
+        256
+      ],
+      "id": "97ad6967-48c3-45f0-9034-56431681d687",
+      "name": "Select rows from a table",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://gmpromociones.com.ar/wp-content/uploads/industrial-pricing/precios.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        256
+      ],
+      "id": "a7693538-0b58-4e00-8977-fc995e14d470",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accedemos al array dentro de la propiedad 'productos'\nconst productos = $input.first().json.productos;\n\nreturn productos.map(prod => ({\n  json: prod\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        256
+      ],
+      "id": "dd4adeef-d236-44f9-ad17-b102672c2ae2",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst skuMap = {};\nconst duplicados = [];\n\nfor (const item of items) {\n  const data = item.json;\n  const sku = data.sku;\n\n  if (!sku) {\n    duplicados.push({\n      motivo: \"SKU Vacío / Nulo\",\n      product_id: data.product_id,\n      variation_id: data.variation_id,\n      nombre_producto: data.nombre_producto\n    });\n    continue;\n  }\n\n  if (skuMap[sku]) {\n    // Si ya lo vimos antes, lo guardamos como duplicado con los detalles\n    duplicados.push({\n      sku: sku,\n      aparicion: skuMap[sku].count + 1,\n      producto_original: skuMap[sku].nombre,\n      producto_duplicado: data.nombre_producto,\n      product_id: data.product_id,\n      variation_id: data.variation_id\n    });\n    skuMap[sku].count++;\n  } else {\n    skuMap[sku] = {\n      count: 1,\n      nombre: data.nombre_producto\n    };\n  }\n}\n\n// Retorna la lista de ítems con conflicto para verlos en la tabla de n8n\nreturn duplicados.map(dup => ({ json: dup }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1232,
+        256
+      ],
+      "id": "e7bb2bc3-9944-4037-b23a-4d251a4abb43",
+      "name": "Code2"
+    },
+    {
+      "parameters": {
+        "url": "=https://gmpromociones.com.ar/wp-json/wc/v3/products/37777/variations",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "per_page",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "page",
+                    "value": "={{ $pageCount + 1 }}"
+                  }
+                ]
+              },
+              "requestInterval": 1000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        16,
+        272
+      ],
+      "id": "3e3ac65e-c9c3-4498-ae6e-631428474a35",
+      "name": "Buscar Variantes",
+      "retryOnFail": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBasicAuth": {
+          "name": "WooCommerce"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

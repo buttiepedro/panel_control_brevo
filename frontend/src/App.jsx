@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header';
 import StatsCards from './components/StatsCards';
 import ConversationsTable from './components/ConversationsTable';
 import LoginOverlay from './components/LoginOverlay';
 import ToastContainer from './components/ToastContainer';
 import ConfirmDialog from './components/ConfirmDialog';
+import SettingsPage from './components/SettingsPage';
 import { findNewDerivations } from './lib/conversations';
 import {
   fetchConversations,
@@ -38,6 +39,10 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [quickFilter, setQuickFilter] = useState('pending'); // Por defecto 'pending' para que vean primero los derivados urgentes
+
+  const [view, setView] = useState('panel'); // 'panel' | 'settings'
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const handleSettingsDirty = useCallback((dirty) => setSettingsDirty(dirty), []);
 
   const [theme, setTheme] = useState(localStorage.getItem('bit-theme') || 'light');
 
@@ -120,7 +125,24 @@ export default function App() {
     }
   }
 
+  function confirmLeaveSettings() {
+    return !settingsDirty || window.confirm('Tenés cambios de configuración sin guardar. ¿Salir igual?');
+  }
+
+  function handleToggleSettings() {
+    if (view === 'settings') {
+      if (!confirmLeaveSettings()) return;
+      setSettingsDirty(false);
+      setView('panel');
+    } else {
+      setView('settings');
+    }
+  }
+
   function handleLogout() {
+    if (view === 'settings' && !confirmLeaveSettings()) return;
+    setView('panel');
+    setSettingsDirty(false);
     requestRef.current += 1;
     snapshotRef.current = null;
     setLoadError('');
@@ -188,35 +210,48 @@ export default function App() {
       ) : (
         <div className="app-container">
           <main className="main-content">
-            <Header onRefresh={() => loadData()} onLogout={handleLogout} theme={theme} onToggleTheme={toggleTheme} />
+            <Header
+              onRefresh={() => loadData()}
+              onLogout={handleLogout}
+              theme={theme}
+              onToggleTheme={toggleTheme}
+              view={view}
+              onToggleSettings={handleToggleSettings}
+            />
             <div className="scroll-area">
-              {loadError && (
-                <div className="refresh-error" role="alert">
-                  <div>
-                    <strong>No se pudo actualizar el panel.</strong>
-                    <p>{loadError} {hasLoaded && 'Los datos visibles pueden estar desactualizados.'}</p>
-                  </div>
-                  <button type="button" className="header-btn" onClick={() => loadData()} disabled={loading}>
-                    Reintentar
-                  </button>
-                </div>
-              )}
-              {(!loadError || hasLoaded) && (
+              {view === 'settings' ? (
+                <SettingsPage password={password} onDirtyChange={handleSettingsDirty} onToast={pushToast} />
+              ) : (
                 <>
-                  <StatsCards
-                    conversations={conversations}
-                    activeQuickFilter={quickFilter}
-                    onSelectQuickFilter={setQuickFilter}
-                  />
-                  <ConversationsTable
-                    conversations={conversations}
-                    onToggleSilence={handleToggleSilence}
-                    onMarkContacted={handleMarkContacted}
-                    onDelete={setDeleteTarget}
-                    loading={loading}
-                    activeQuickFilter={quickFilter}
-                    resetFiltersKey={pendingViewKey}
-                  />
+                  {loadError && (
+                    <div className="refresh-error" role="alert">
+                      <div>
+                        <strong>No se pudo actualizar el panel.</strong>
+                        <p>{loadError} {hasLoaded && 'Los datos visibles pueden estar desactualizados.'}</p>
+                      </div>
+                      <button type="button" className="header-btn" onClick={() => loadData()} disabled={loading}>
+                        Reintentar
+                      </button>
+                    </div>
+                  )}
+                  {(!loadError || hasLoaded) && (
+                    <>
+                      <StatsCards
+                        conversations={conversations}
+                        activeQuickFilter={quickFilter}
+                        onSelectQuickFilter={setQuickFilter}
+                      />
+                      <ConversationsTable
+                        conversations={conversations}
+                        onToggleSilence={handleToggleSilence}
+                        onMarkContacted={handleMarkContacted}
+                        onDelete={setDeleteTarget}
+                        loading={loading}
+                        activeQuickFilter={quickFilter}
+                        resetFiltersKey={pendingViewKey}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -237,6 +272,11 @@ export default function App() {
         newDerivationCount={newDerivationCount}
         onDismissDerivations={() => setNewDerivationCount(0)}
         onViewPending={() => {
+          if (view === 'settings') {
+            if (!confirmLeaveSettings()) return;
+            setSettingsDirty(false);
+            setView('panel');
+          }
           setQuickFilter('pending');
           setPendingViewKey((key) => key + 1);
           setNewDerivationCount(0);

@@ -1,0 +1,225 @@
+{
+  "createdAt": "2026-06-17T12:50:40.316Z",
+  "updatedAt": "2026-07-06T18:24:49.000Z",
+  "id": "HJ1R2DuFnpPSnlTg",
+  "name": "Buscar Productos - Tool",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "producto"
+            },
+            {
+              "name": "rango_precio",
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        272,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        704,
+        256
+      ],
+      "id": "c1dbb89f-169a-44ce-8444-e72b6e55a8d9",
+      "name": "Select rows from a table",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Obtenemos todos los productos desde la base de datos\nconst allProducts = $input.all().map(item => item.json);\n\n// 2. Producto buscado que viene desde el otro workflow\nconst productToFind = $('When Executed by Another Workflow').first()?.json?.producto;\n\nif (!productToFind) {\n  return [{ json: { texto_final: \"Error: No se proporcionó un término de búsqueda.\" } }];\n}\n\n// -------------------------\n// FUNCIONES AUXILIARES\n// -------------------------\nconst normalize = (str) =>\n  String(str || \"\")\n    .toLowerCase()\n    .normalize(\"NFD\")\n    .replace(/[\\u0300-\\u036f]/g, \"\") \n    .replace(/[^\\w\\s]/g, \" \")        \n    .replace(/\\s+/g, \" \")            \n    .trim();\n\nconst cleanHtml = (htmlStr) => {\n  if (!htmlStr) return \"\";\n  return String(htmlStr)\n    .replace(/<[^>]*>/g, ' ')       \n    .replace(/&nbsp;/gi, ' ')       \n    .replace(/&amp;/gi, '&')        \n    .replace(/[\\r\\n]+/g, ' ')       \n    .replace(/\\s+/g, ' ')           \n    .trim();\n};\n\nconst terminoBuscado = normalize(productToFind);\nconst palabrasBuscadas = terminoBuscado.split(\" \");\n\n// 3. Puntuamos los productos\nconst productosPuntuados = allProducts.map(prod => {\n  const nombreOriginal = prod.producto || \"\";\n  const nombreProducto = normalize(nombreOriginal);\n\n  let score = 0;\n\n  if (nombreProducto === terminoBuscado) score += 1000;\n  if (nombreProducto.includes(terminoBuscado)) score += 100;\n\n  palabrasBuscadas.forEach(palabra => {\n    if (palabra.length <= 1) return;\n    if (nombreProducto.includes(palabra)) score += 20;\n\n    const palabrasProducto = nombreProducto.split(\" \");\n    palabrasProducto.forEach(pp => {\n      if (pp.startsWith(palabra)) score += 8;\n    });\n  });\n\n  const palabrasProducto = nombreProducto.split(\" \");\n  const coincidencias = palabrasBuscadas.filter(palabra => {\n    if (palabra.length <= 1) return false;\n    return palabrasProducto.some(pp => pp.includes(palabra));\n  }).length;\n\n  if (coincidencias >= 2) score += 50;\n  if (coincidencias >= 3) score += 30;\n\n  if (palabrasBuscadas.length > 0 && nombreProducto.startsWith(palabrasBuscadas[0])) {\n    score += 40;\n  }\n\n  return { productoData: prod, score };\n});\n\n// 4. Ordenamos por mayor puntaje\nconst ordenados = productosPuntuados\n  .filter(p => p.score > 0)\n  .sort((a, b) => b.score - a.score);\n\n// 5. Selección inteligente\nlet resultadosFinales = [];\n\nif (ordenados.length > 0) {\n  const primero = ordenados[0];\n  const segundo = ordenados[1];\n\n  const diferenciaGrande = !segundo || primero.score >= segundo.score * 1.5;\n  const ventajaAbsoluta = !segundo || (primero.score - segundo.score) >= 15;\n  const scoreAceptable = primero.score >= 40;\n\n  if (scoreAceptable && (diferenciaGrande || ventajaAbsoluta)) {\n    resultadosFinales = [primero];\n  } else {\n    resultadosFinales = ordenados.slice(0, 5);\n  }\n}\n\n// 6. Si no hay resultados, devolvemos el texto indicándolo\nif (resultadosFinales.length === 0) {\n  return [{ json: { texto_final: `El producto \"${productToFind}\" no está en la base de datos.` } }];\n}\n\n// 7. PROCESADO Y CONVERSIÓN A TEXTO ÚNICO\nlet textoFinal = `Estos son algunos de nuestros producto en stock:\\n\\n`;\n\nresultadosFinales.forEach((p, index) => {\n  const prod = p.productoData;\n  \n  let listaOriginal = [];\n  let fuenteLista = null;\n  if (prod.variantes && prod.variantes.lista) {\n    fuenteLista = prod.variantes.lista;\n  } else if (prod.lista) {\n    fuenteLista = prod.lista;\n  }\n  \n  if (fuenteLista) {\n    if (Array.isArray(fuenteLista)) {\n      listaOriginal = fuenteLista;\n    } else if (typeof fuenteLista === 'string') {\n      let textoLista = fuenteLista.trim();\n      if (textoLista.includes(\"'\") && !textoLista.includes('\"')) {\n        textoLista = textoLista.replace(/'/g, '\"');\n      }\n      try {\n        let parseado = JSON.parse(textoLista);\n        if (typeof parseado === 'string') { parseado = JSON.parse(parseado); }\n        if (Array.isArray(parseado)) { listaOriginal = parseado; }\n      } catch (e) {\n        listaOriginal = [];\n      }\n    }\n  }\n  \n  const variantesLimpias = Array.isArray(listaOriginal) \n    ? listaOriginal.map(v => ({\n        nombre: v.nombre || v.name || \"Sin nombre\",\n        stock: v.stock !== undefined ? parseInt(v.stock, 10) : 0\n      }))\n    : [];\n\n  // Ir armando el string de este producto\n  textoFinal += `${index + 1}. ${prod.producto}\\n`;\n  textoFinal += `   - Stock Total: ${prod.stock_disponible || 0}\\n`;\n  if (prod.link_pagina) textoFinal += `   - Enlace: ${prod.link_pagina}\\n`;\n  if (prod.descripcion) textoFinal += `   - Descripción: ${cleanHtml(prod.descripcion)}\\n`;\n  \n  if (variantesLimpias.length > 0) {\n    textoFinal += `   - Variantes disponibles:\\n`;\n    variantesLimpias.forEach(v => {\n      textoFinal += `     * ${v.nombre} (Stock: ${v.stock})\\n`;\n    });\n  }\n  \n  textoFinal += `\\n-----------------------\\n\\n`;\n});\n\n// Retorna un único objeto JSON nativo de n8n con el string adentro\nreturn [{ json: { texto_final: textoFinal.trim() } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        352
+      ],
+      "id": "8cf74245-276c-4fae-85f3-b2341f86f6f6",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "73132040-116c-4f4b-adfd-ee4b2dcec007",
+              "leftValue": "={{ $json.rango_precio.minimo }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "206c4c36-61ec-410c-b943-6c9f551ae258",
+              "leftValue": "={{ $json.rango_precio.maximo }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        432,
+        352
+      ],
+      "id": "fcee8776-6a80-4d9c-8198-48321961551f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "gmpromociones_lista_precios",
+          "mode": "list",
+          "cachedResultName": "gmpromociones_lista_precios"
+        },
+        "returnAll": true,
+        "where": {
+          "values": [
+            {
+              "column": "precio",
+              "condition": ">",
+              "value": "={{ $json.rango_precio.minimo }}"
+            },
+            {
+              "column": "precio",
+              "condition": "<",
+              "value": "={{ $json.rango_precio.maximo }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        704,
+        432
+      ],
+      "id": "7819a055-d6e1-410b-bad5-8339f2cfc8cd",
+      "name": "Select rows from a table1",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        []
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Select rows from a table1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table1": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

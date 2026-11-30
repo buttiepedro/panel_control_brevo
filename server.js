@@ -10,7 +10,7 @@ const frontendDistPath = path.join(__dirname, 'frontend', 'dist');
 
 // Middlewares
 app.use(cors());
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '2mb' }));
 app.use(bodyParser.urlencoded({ extended: true }));
 
 // Servir frontend React
@@ -26,7 +26,13 @@ mongoose.connect(process.env.MONGODB_URI, {
 
 // Rutas API
 const apiRoutes = require('./routes/api');
+const botRoutes = require('./bot/routes');
+app.use('/webhooks', botRoutes.webhook);
+app.use('/api/bot', botRoutes.api);
 app.use('/api', apiRoutes);
+
+// Parámetros del bot (botón Configuración del panel): se leen de Mongo al arrancar.
+require('./bot/runtime').init().catch((err) => console.error('✗ No se pudo cargar la configuración del bot:', err.message));
 
 // Servir el panel web (SPA)
 app.get('*', (req, res) => {

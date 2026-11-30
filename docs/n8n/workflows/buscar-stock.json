@@ -1,0 +1,95 @@
+{
+  "createdAt": "2026-11-16T13:45:34.456Z",
+  "updatedAt": "2026-11-16T13:58:17.000Z",
+  "id": "F4zytllkMFLANOnD",
+  "name": "Buscar stock",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "nombre"
+            },
+            {
+              "name": "producto_id"
+            },
+            {
+              "name": "variante_id"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        192,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n    p.producto,\n    p.id,\n    p.link_pagina,\n    p.tipo_producto,\n    -- Si es simple y su stock es -1 o 0, devuelve 'NO'; de lo contrario el stock\n    CASE \n        WHEN p.tipo_producto = 'simple' AND p.stock_disponible IN (-1, 0) THEN 'NO'\n        ELSE p.stock_disponible::text\n    END AS stock_disponible,\n    CASE \n        WHEN p.tipo_producto = 'variable' THEN (\n            SELECT jsonb_agg(\n                jsonb_build_object(\n                    'id', v->'id',\n                    'stock', v->'stock',\n                    'nombre', v->'nombre',\n                    'stock_disponible', CASE \n                        WHEN v->>'stock_status' = 'instock' THEN 'SI'\n                        WHEN (v->>'stock')::numeric IN (-1, 0) OR v->>'stock_status' = 'outofstock' THEN 'NO'\n                        ELSE 'SI'\n                    END\n                )\n            )\n            FROM jsonb_array_elements(\n                CASE \n                    WHEN jsonb_typeof(p.variantes->'lista') = 'array' THEN p.variantes->'lista' \n                    ELSE '[]'::jsonb \n                END\n            ) AS v\n        )\n        ELSE NULL\n    END AS lista_variantes\nFROM gmpromociones_lista_precios p;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        336
+      ],
+      "id": "7a088cc9-d709-421c-91b7-002461aca1e1",
+      "name": "Lista precios",
+      "credentials": {
+        "postgres": {
+          "name": "Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Obtenemos los parámetros de búsqueda desde el trigger del sub-workflow\nconst triggerData = $('When Executed by Another Workflow').first()?.json ?? {};\n\nconst nombreBuscado = triggerData.nombre ? String(triggerData.nombre).trim() : '';\nconst productoIdBuscado =\n  triggerData.producto_id !== null &&\n  triggerData.producto_id !== undefined &&\n  String(triggerData.producto_id).trim() !== ''\n    ? String(triggerData.producto_id).trim()\n    : '';\nconst varianteIdBuscado =\n  triggerData.variante_id !== null &&\n  triggerData.variante_id !== undefined &&\n  String(triggerData.variante_id).trim() !== ''\n    ? String(triggerData.variante_id).trim()\n    : '';\n\n// Validamos que haya llegado al menos un criterio de búsqueda\nif (!nombreBuscado && !productoIdBuscado && !varianteIdBuscado) {\n  return [\n    {\n      json: {\n        encontrado: false,\n        mensaje: \"Debés enviar al menos un parámetro: nombre, producto_id o variante_id.\",\n        resultados: []\n      }\n    }\n  ];\n}\n\n// Función auxiliar para normalizar textos (quita tildes, pasa a minúsculas y limpia espacios)\nfunction normalizarTexto(texto) {\n  return String(texto ?? '')\n    .toLowerCase()\n    .normalize('NFD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .trim();\n}\n\n// Función para estructurar limpiamente cada producto encontrado\nfunction formatearProducto(data, variantesFiltradas = null) {\n  const variantes = variantesFiltradas ?? (Array.isArray(data.lista_variantes) ? data.lista_variantes : []);\n\n  const resultado = {\n    producto: data.producto,\n    id: data.id,\n    link_pagina: data.link_pagina,\n    tipo_producto: data.tipo_producto,\n    stock_disponible: data.stock_disponible\n  };\n\n  // Si el producto simple trae campo numérico 'stock', lo incluimos\n  if (data.stock !== undefined && data.stock !== null) {\n    resultado.stock = data.stock;\n  }\n\n  if (data.tipo_producto === 'variable' || variantes.length > 0) {\n    resultado.lista_variantes = variantes.map(v => ({\n      id: v.id,\n      nombre: v.nombre,\n      stock: v.stock ?? 0,\n      stock_disponible: v.stock_disponible ?? (Number(v.stock) > 0 ? 'SI' : 'NO')\n    }));\n  }\n\n  return resultado;\n}\n\n// 2. Obtenemos todos los productos de \"Lista precios\"\nconst items = $input.all();\nlet resultados = [];\n\n// CASO 1: Búsqueda exacta por variante_id (máxima prioridad si viene informado)\nif (varianteIdBuscado) {\n  for (const item of items) {\n    const data = item.json;\n    if (Array.isArray(data.lista_variantes)) {\n      const varianteMatch = data.lista_variantes.find(\n        v => String(v.id).trim() === varianteIdBuscado\n      );\n      if (varianteMatch) {\n        resultados.push(formatearProducto(data, [varianteMatch]));\n        break;\n      }\n    }\n  }\n}\n\n// CASO 2: Búsqueda exacta por producto_id\nif (resultados.length === 0 && productoIdBuscado) {\n  for (const item of items) {\n    const data = item.json;\n    if (String(data.id).trim() === productoIdBuscado) {\n      resultados.push(formatearProducto(data));\n      break;\n    }\n  }\n}\n\n// CASO 3: Búsqueda flexible por nombre (ignora mayúsculas, tildes y orden de palabras)\nif (resultados.length === 0 && nombreBuscado) {\n  const queryNorm = normalizarTexto(nombreBuscado);\n  const palabras = queryNorm.split(/\\s+/).filter(Boolean);\n\n  const coincidencias = [];\n\n  for (const item of items) {\n    const data = item.json;\n    const nombreProdNorm = normalizarTexto(data.producto);\n\n    // Verifica que todas las palabras buscadas estén dentro del nombre del producto\n    const coincideProducto = palabras.every(palabra => nombreProdNorm.includes(palabra));\n\n    if (coincideProducto) {\n      let score = 0;\n      if (nombreProdNorm === queryNorm) score = 3;\n      else if (nombreProdNorm.startsWith(queryNorm)) score = 2;\n      else if (nombreProdNorm.includes(queryNorm)) score = 1;\n\n      coincidencias.push({ score, producto: formatearProducto(data) });\n    }\n  }\n\n  // Ordenamos por relevancia y limitamos a 10 resultados para no saturar el contexto del agente\n  coincidencias.sort((a, b) => b.score - a.score);\n  resultados = coincidencias.slice(0, 10).map(c => c.producto);\n}\n\n// 3. Devolvemos el resultado al agente\nif (resultados.length === 0) {\n  return [\n    {\n      json: {\n        encontrado: false,\n        mensaje: \"No se encontró ningún producto o variante que coincida con la búsqueda.\",\n        resultados: []\n      }\n    }\n  ];\n}\n\nreturn [\n  {\n    json: {\n      encontrado: true,\n      total_encontrados: resultados.length,\n      resultados\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        336
+      ],
+      "id": "92a0732a-2584-422c-8470-0d658ed56efb",
+      "name": "Code"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Lista precios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista precios": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
