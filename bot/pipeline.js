@@ -150,7 +150,7 @@ async function processBatch(phone, entries, { text, last }) {
         system: render('faqs.system', { ...ctxData, ...blocks }),
         input: faqsInput,
         tools: FAQ_TOOLS,
-        memory: { table: cfg.memoryTables.faqs, sessionId: `${phone}_asistente_faqs`, save: live },
+        // Sin memoria, igual que en n8n (el nodo de memoria de FAQs estaba desconectado).
         ctx,
       })),
       runAgent({
@@ -189,7 +189,7 @@ async function processBatch(phone, entries, { text, last }) {
         respuesta_comercial: run.comercial,
         empresa_info: ctxData.empresa_info,
       }),
-      memory: { table: cfg.memoryTables.redactor, sessionId: phone, save: live },
+      // Sin memoria, igual que en n8n (el nodo de memoria del redactor estaba desconectado).
       ctx,
     });
     run.output = redactor.output;

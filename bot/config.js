@@ -34,9 +34,10 @@ function getConfig() {
       modelRedactor: s.modelRedactor,
       modelVision: s.modelVision,
       modelTranscribe: s.modelTranscribe,
+      reasoningEffort: s.reasoningEffort,
     },
 
-    memoryTables: { faqs: s.memoryTableFaqs, comercial: s.memoryTableComercial, redactor: s.memoryTableRedactor },
+    memoryTables: { comercial: s.memoryTableComercial },
 
     sync: {
       enabled: s.syncEnabled,

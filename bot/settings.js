@@ -57,6 +57,15 @@ const FIELDS = [
     help: 'Nombre del modelo en la API de OpenAI.' },
   { key: 'modelFaqs', group: 'models', type: 'text', label: 'Modelo del asistente de FAQs', default: 'gpt-5.4-mini' },
   { key: 'modelRedactor', group: 'models', type: 'text', label: 'Modelo del redactor', default: 'gpt-5.4-mini' },
+  { key: 'reasoningEffort', group: 'models', type: 'select', label: 'Esfuerzo de razonamiento', default: '',
+    options: [
+      { value: '', label: 'Por defecto del modelo' },
+      { value: 'none', label: 'Ninguno (más rápido)' },
+      { value: 'low', label: 'Bajo' },
+      { value: 'medium', label: 'Medio' },
+      { value: 'high', label: 'Alto (más lento)' },
+    ],
+    help: 'Aplica a los tres agentes. Más razonamiento mejora decisiones complejas pero tarda más en responder.' },
   { key: 'modelVision', group: 'models', type: 'text', label: 'Modelo para imágenes', default: 'gpt-4o' },
   { key: 'modelTranscribe', group: 'models', type: 'text', label: 'Modelo para audios', default: 'whisper-1' },
 
@@ -78,11 +87,9 @@ const FIELDS = [
   { key: 'cronVariantes', group: 'sync', type: 'cron', label: 'Horario de variantes', default: '30 0 * * *', help: 'Formato cron.' },
   { key: 'cronPrecios', group: 'sync', type: 'cron', label: 'Horario de precios', default: '0 0 * * *', help: 'Formato cron.' },
 
-  { key: 'memoryWindow', group: 'advanced', type: 'number', label: 'Mensajes de memoria por agente', default: 10, min: 0, max: 50 },
+  { key: 'memoryWindow', group: 'advanced', type: 'number', label: 'Mensajes de memoria del asesor comercial', default: 10, min: 0, max: 50 },
   { key: 'maxToolIterations', group: 'advanced', type: 'number', label: 'Máximo de herramientas por respuesta', default: 10, min: 1, max: 30 },
-  { key: 'memoryTableFaqs', group: 'advanced', type: 'text', label: 'Tabla de memoria FAQs', default: 'gm_asistente_faqs', pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$' },
   { key: 'memoryTableComercial', group: 'advanced', type: 'text', label: 'Tabla de memoria comercial', default: 'gm_asistente_comercial', pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$' },
-  { key: 'memoryTableRedactor', group: 'advanced', type: 'text', label: 'Tabla de memoria redactor', default: 'asistente_redactor', pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$' },
   { key: 'openaiBaseUrl', group: 'advanced', type: 'url', label: 'URL de OpenAI', default: 'https://api.openai.com/v1' },
 ];
 

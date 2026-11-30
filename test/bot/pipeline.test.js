@@ -75,7 +75,7 @@ test('modo live: deriva, responde por Brevo, guarda memoria y alta de cliente', 
   assert.equal(log.derived[0].derivationReason, 'Quiere 100 mates');
   assert.equal(log.derived[0].lastUserMessage, 'quiero 100 mates');
   assert.deepEqual(log.created, ['5493511111111']);
-  assert.deepEqual(log.saved.sort(), ['asistente_redactor', 'gm_asistente_comercial', 'gm_asistente_faqs']);
+  assert.deepEqual(log.saved, ['gm_asistente_comercial'], 'solo el comercial tiene memoria, como en n8n');
   assert.deepEqual(log.lastMsg, ['quiero 100 mates']);
   assert.ok(log.models.includes('gpt-6.1-terra'));
   assert.equal(savedRun.sent, true);

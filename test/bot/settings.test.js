@@ -85,7 +85,7 @@ test('valida tipos y rechaza valores inválidos sin guardar', async () => {
     [{ syncEnabled: 'si' }, /sí o no/],
     [{ cronPrecios: 'todos los días' }, /cron inválida/],
     [{ brevoBaseUrl: 'ftp://x' }, /http/],
-    [{ memoryTableFaqs: 'drop table;' }, /formato inválido/],
+    [{ memoryTableComercial: 'drop table;' }, /formato inválido/],
     [{ noExiste: 1 }, /Parámetro desconocido/],
   ];
   for (const [patch, message] of cases) {

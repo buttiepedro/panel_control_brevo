@@ -65,8 +65,8 @@ Brevo webhook POST /webhook/brevo
         - Mongo `faqs` → texto "Pregunta/Respuesta"
         - Postgres `gmpromociones_lista_precios` → `lista_final` (solo productos/variantes con stock)
   12. En paralelo, dos agentes:
-        A. Asistente FAQs        (openai/gpt-5.4-mini vía OpenRouter, memoria PG `gm_asistente_faqs`,
-                                  key `{phone}_asistente_faqs`)
+        A. Asistente FAQs        (openai/gpt-5.4-mini vía OpenRouter, SIN memoria: el nodo de memoria
+                                  `gm_asistente_faqs` existe pero está desconectado)
            tools: enviar_catalogo, set_ultimo_producto
            salida: SIN_ACCION | CATALOGO_ENVIADO | texto de FAQ | link Drive general |
                    ESTA_CONSULTA_NO_RESPONDE_A_FAQS
@@ -76,7 +76,7 @@ Brevo webhook POST /webhook/brevo
            tools: consultar_stock, consultar_precios, buscar_producto_por_link,
                   contacto_ventas, set_ultimo_producto
            salida: respuesta comercial | SIN_ACCION | SIN INTENCION DE COMPRA
-  13. Redactor (openai/gpt-5.4-mini, memoria PG `asistente_redactor`, key `{phone}`)
+  13. Redactor (openai/gpt-5.4-mini, SIN memoria: el nodo `asistente_redactor` está desconectado)
         une FAQ + Comercial en un único mensaje de WhatsApp, quita códigos internos.
   14. Envío:
         - si el teléfono NO empieza con "54" (chat web de pruebas) → no envía
@@ -132,7 +132,7 @@ de la consulta, `Switch` por monto (<1M → VENTAS 1, ≤3M → VENTAS 2, >3M �
 | | `{phone}_cant_mensajes` (24 h) | contador sin uso |
 | | `{phone}_gm_agente_respondiendo` (5 h) | marcado al derivar; el check que lo lee está desconectado |
 | | `historial_{phone}` (3 h) | mensajes del hilo al cerrar conversación |
-| Postgres | `gm_asistente_faqs`, `gm_asistente_comercial`, `asistente_redactor` | memoria de chat LangChain por agente |
+| Postgres | `gm_asistente_comercial` | memoria de chat LangChain del asesor comercial (las tablas `gm_asistente_faqs` y `asistente_redactor` tienen nodos desconectados) |
 | | `gmpromociones_lista_precios`, `productos_NewTable`, `tiers_NewTable` | catálogo, stock y precios |
 | MongoDB (n8n) | `faqs`, `business_info` | FAQs y datos de la empresa |
 | dashboard-api (`dashboard-api.rx65fd.easypanel.host`) | `/auth/login`, `/bot/`, `/clientes/`, `/catalogs/` | interruptor global, flag bot por cliente, alta de clientes, catálogos |

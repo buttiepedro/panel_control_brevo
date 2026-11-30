@@ -32,7 +32,7 @@ async function runAgent({ name, model, system, input, tools = [], memory, ctx })
       if (memory && memory.save) await memoryStore.saveTurn(memory.table, memory.sessionId, input, output);
       return { output, trace };
     }
-    messages.push({ role: 'assistant', content: reply.content || null, tool_calls: calls });
+    messages.push({ role: 'assistant', content: reply.content || null, tool_calls: calls, rawItems: reply.rawItems });
     for (const call of calls) {
       const tool = byName.get(call.function && call.function.name);
       const args = parseArgs(call.function && call.function.arguments);
