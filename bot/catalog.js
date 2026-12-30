@@ -1,13 +1,14 @@
 // Catálogo, stock y precios. Portado de los subflujos n8n "Buscar stock",
 // "Consultar Precios", "Leer producto por link" y del nodo "Lista Productos".
 // Las funciones puras (sin DB) se exportan para testearlas.
-const { getPg } = require('./clients/stores');
+const stores = require('./clients/stores');
 
 // Productos con stock normalizado ('NO' / número) y variantes con stock_disponible SI/NO.
 const LISTA_SQL = `
 SELECT
     p.producto,
     p.id,
+    p.categorias,
     p.link_pagina,
     p.tipo_producto,
     CASE
@@ -424,7 +425,7 @@ function formatLinkResult(rows) {
 // ---------------------------------------------------------------- consultas a DB
 
 async function fetchListaRows() {
-  const { rows } = await getPg().query(LISTA_SQL);
+  const { rows } = await stores.getPg().query(LISTA_SQL);
   return rows;
 }
 
@@ -435,7 +436,7 @@ async function consultarStock(params) {
 async function consultarPrecios(input) {
   const params = normalizePriceParams(input);
   if (params.error) return { Error: params.error };
-  const { rows } = await getPg().query(PRECIOS_SQL, [
+  const { rows } = await stores.getPg().query(PRECIOS_SQL, [
     params.product_id, params.nombre_producto, params.variation_id, params.cantidad,
   ]);
   return formatPriceResult(groupPriceRows(rows, params.cantidad), params.cantidad);
@@ -444,7 +445,7 @@ async function consultarPrecios(input) {
 async function buscarPorLink(link) {
   const candidates = linkCandidates(link);
   if (!candidates.length) return formatLinkResult([]);
-  const { rows } = await getPg().query(
+  const { rows } = await stores.getPg().query(
     `SELECT id, producto, precio, stock_disponible, descripcion, variantes
        FROM gmpromociones_lista_precios WHERE link_pagina = ANY($1::text[])`,
     [candidates],

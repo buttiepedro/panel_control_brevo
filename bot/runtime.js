@@ -7,7 +7,7 @@ const pipeline = require('./pipeline');
 const sync = require('../sync');
 
 const DEBOUNCE_KEYS = ['mode', 'debounceSeconds'];
-const SYNC_KEYS = ['syncEnabled', 'cronProductos', 'cronVariantes', 'cronPrecios', 'timezone'];
+const SYNC_KEYS = ['syncEnabled', 'cronProductos', 'cronVariantes', 'cronPrecios', 'cronBuscador', 'timezone'];
 
 const touches = (changed, keys) => changed.some((k) => keys.includes(k));
 

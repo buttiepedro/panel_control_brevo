@@ -78,6 +78,8 @@ const FIELDS = [
     help: 'Aplica a los tres agentes. Más razonamiento mejora decisiones complejas pero tarda más en responder.' },
   { key: 'modelVision', group: 'models', type: 'text', label: 'Modelo para imágenes', default: 'gpt-4o' },
   { key: 'modelTranscribe', group: 'models', type: 'text', label: 'Modelo para audios', default: 'whisper-1' },
+  { key: 'modelEmbeddings', group: 'models', type: 'text', label: 'Modelo del buscador de productos', default: 'text-embedding-3-small',
+    help: 'Convierte cada producto en un vector de significado para que el asesor lo encuentre aunque el cliente lo nombre distinto. Si se cambia, hay que volver a generar el índice (sync de buscador).' },
 
 
   { key: 'syncEnabled', group: 'sync', type: 'boolean', label: 'Sincronización automática', default: false,
@@ -90,7 +92,15 @@ const FIELDS = [
   { key: 'cronProductos', group: 'sync', type: 'cron', label: 'Horario de productos', default: '0 0 * * *', help: 'Formato cron.' },
   { key: 'cronVariantes', group: 'sync', type: 'cron', label: 'Horario de variantes', default: '30 0 * * *', help: 'Formato cron.' },
   { key: 'cronPrecios', group: 'sync', type: 'cron', label: 'Horario de precios', default: '0 0 * * *', help: 'Formato cron.' },
+  { key: 'cronBuscador', group: 'sync', type: 'cron', label: 'Horario del índice del buscador', default: '30 1 * * *',
+    help: 'Formato cron. Después de productos y variantes: recalcula solo los productos que cambiaron.' },
 
+  { key: 'catalogMode', group: 'advanced', type: 'select', label: 'Catálogo del asesor comercial', default: 'lista',
+    options: [
+      { value: 'lista', label: 'Lista completa en el prompt (más caro)' },
+      { value: 'buscador', label: 'Buscador de productos con IA' },
+    ],
+    help: 'Con el buscador, el asesor busca los productos que necesita en vez de recibir el catálogo entero en cada mensaje. Requiere el índice del buscador generado.' },
   { key: 'memoryWindow', group: 'advanced', type: 'number', label: 'Mensajes de memoria del asesor comercial', default: 10, min: 0, max: 50 },
   { key: 'maxToolIterations', group: 'advanced', type: 'number', label: 'Máximo de herramientas por respuesta', default: 10, min: 1, max: 30 },
   { key: 'memoryTableComercial', group: 'advanced', type: 'text', label: 'Tabla de memoria comercial', default: 'gm_asistente_comercial', pattern: '^[a-zA-Z_][a-zA-Z0-9_]*$' },

@@ -45,8 +45,23 @@ api.get('/status', validatePassword, (req, res) => {
 // GET/PUT /api/bot/settings — parámetros editables desde "Configuración".
 // Los secretos se devuelven enmascarados; en el PUT, "" deja el secreto como está y
 // null lo borra.
+// Estado de las bases y del índice del buscador de productos (modo "buscador").
+async function storesStatus() {
+  const stores = await checkStores();
+  stores.buscador = { configured: stores.postgres.configured, ok: false };
+  if (stores.postgres.ok) {
+    try {
+      const status = await require('./search').indexStatus();
+      Object.assign(stores.buscador, { ok: status.productos > 0, productos: status.productos, actualizado: status.actualizado });
+    } catch (err) {
+      stores.buscador.error = 'índice no creado';
+    }
+  }
+  return stores;
+}
+
 api.get('/settings', validatePassword, async (req, res) => {
-  res.json({ ...settings.publicView(), stores: await checkStores() });
+  res.json({ ...settings.publicView(), stores: await storesStatus() });
 });
 
 api.put('/settings', validatePassword, async (req, res) => {
@@ -56,7 +71,7 @@ api.put('/settings', validatePassword, async (req, res) => {
   }
   try {
     const { changed, view } = await settings.update(values);
-    res.json({ ...view, changed, stores: await checkStores() });
+    res.json({ ...view, changed, stores: await storesStatus() });
   } catch (error) {
     const known = error instanceof settings.SettingsError;
     if (!known) console.error('Error en PUT /api/bot/settings:', error);

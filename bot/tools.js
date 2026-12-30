@@ -99,6 +99,21 @@ const buscarProductoPorLink = {
   run: (args) => catalog.buscarPorLink(args.link),
 };
 
+const buscarProductos = {
+  name: 'buscar_productos',
+  description: 'Busca productos en TODO el catálogo por significado, no solo por nombre exacto: "birome" encuentra lapiceras, "algo para el mate" encuentra mates, termos y bombillas. Usala siempre que el cliente mencione un producto, una categoría o una necesidad ("regalos para empleados", "algo para un evento"), antes de ofrecer, consultar stock o cotizar. Devuelve ID, nombre, categorías, link, disponibilidad y variantes con stock: usá esos IDs en consultar_stock y consultar_precios.',
+  parameters: {
+    type: 'object',
+    properties: {
+      consulta: { type: 'string', description: 'Qué busca el cliente, con sus palabras o reformulado (ej: "lapicera metálica", "botella térmica", "kit de bienvenida para empleados"). Si el cliente usa una palabra regional o vaga, podés agregar sinónimos.' },
+      incluir_sin_stock: { type: 'boolean', description: 'true para ver también productos sin stock (por ejemplo, si el cliente pregunta por un modelo puntual que no aparece). Por defecto solo trae productos con stock.' },
+      cantidad_resultados: { type: 'number', description: 'Cuántos productos traer (por defecto 12, máximo 20).' },
+    },
+    required: ['consulta'],
+  },
+  run: (args) => require('./search').searchProducts(args),
+};
+
 const contactoVentas = {
   name: 'contacto_ventas',
   description: 'Usa esta herramienta cuando el usuario pida hablar con una persona real o quiera contrar el servicio o pedir una demo',
@@ -126,5 +141,7 @@ const contactoVentas = {
 
 const FAQ_TOOLS = [enviarCatalogo, setUltimoProducto];
 const COMERCIAL_TOOLS = [consultarStock, consultarPrecios, buscarProductoPorLink, contactoVentas, setUltimoProducto];
+// Modo buscador: el asesor no recibe el catálogo en el prompt y lo consulta con buscar_productos.
+const COMERCIAL_TOOLS_BUSCADOR = [buscarProductos, ...COMERCIAL_TOOLS];
 
-module.exports = { FAQ_TOOLS, COMERCIAL_TOOLS, driveDownloadUrl, buildDerivationReason };
+module.exports = { FAQ_TOOLS, COMERCIAL_TOOLS, COMERCIAL_TOOLS_BUSCADOR, driveDownloadUrl, buildDerivationReason };

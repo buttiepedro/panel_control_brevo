@@ -53,6 +53,7 @@ function mapProduct(data) {
     tipo_producto: data.type,
     link_pagina: data.permalink || '',
     descripcion: stripHtml(data.description),
+    categorias: Array.isArray(data.categories) ? data.categories.map((c) => c.name).filter(Boolean) : [],
   };
 }
 
@@ -97,12 +98,12 @@ async function syncProductos() {
   await inTransaction(async (db) => {
     for (const p of products) {
       await db.query(
-        `INSERT INTO gmpromociones_lista_precios (id, producto, precio, stock_disponible, tipo_producto, link_pagina, descripcion)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO gmpromociones_lista_precios (id, producto, precio, stock_disponible, tipo_producto, link_pagina, descripcion, categorias)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO UPDATE SET producto = EXCLUDED.producto, precio = EXCLUDED.precio,
            stock_disponible = EXCLUDED.stock_disponible, tipo_producto = EXCLUDED.tipo_producto,
-           link_pagina = EXCLUDED.link_pagina, descripcion = EXCLUDED.descripcion`,
-        [p.id, p.producto, p.precio, p.stock_disponible, p.tipo_producto, p.link_pagina, p.descripcion],
+           link_pagina = EXCLUDED.link_pagina, descripcion = EXCLUDED.descripcion, categorias = EXCLUDED.categorias`,
+        [p.id, p.producto, p.precio, p.stock_disponible, p.tipo_producto, p.link_pagina, p.descripcion, p.categorias],
       );
     }
     await db.query('DELETE FROM gmpromociones_lista_precios WHERE NOT (id = ANY($1::bigint[]))', [products.map((p) => p.id)]);
@@ -179,7 +180,12 @@ async function syncPrecios() {
   return { productos: productos.length, duplicados: duplicated.length };
 }
 
-const JOBS = { productos: syncProductos, variantes: syncVariantes, precios: syncPrecios };
+const JOBS = {
+  productos: syncProductos,
+  variantes: syncVariantes,
+  precios: syncPrecios,
+  buscador: () => require('../bot/search').syncSearchIndex(),
+};
 
 async function runJob(name) {
   const job = JOBS[name];

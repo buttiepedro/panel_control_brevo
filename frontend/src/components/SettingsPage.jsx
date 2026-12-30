@@ -10,6 +10,17 @@ const STORES = [
   { key: 'redis', label: 'Redis', env: 'REDIS_URL', use: 'Espera de mensajes e historial tras un asesor' },
 ];
 
+function searchIndexState(state) {
+  if (!state || !state.configured) return { className: 'is-missing', text: 'Sin Postgres' };
+  if (state.ok) {
+    const when = state.actualizado
+      ? new Date(state.actualizado).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })
+      : '';
+    return { className: 'is-ok', text: `${state.productos} productos${when ? ` · ${when}` : ''}` };
+  }
+  return { className: 'is-missing', text: state.error ? `Sin generar (${state.error})` : 'Sin generar' };
+}
+
 function storeState(state) {
   if (!state || !state.configured) return { className: 'is-missing', text: 'Sin configurar' };
   if (state.ok) return { className: 'is-ok', text: 'Conectada' };
@@ -38,6 +49,16 @@ function StoresCard({ stores }) {
             </li>
           );
         })}
+        <li>
+          <div>
+            <span className="settings-label">Índice del buscador</span>
+            <p className="settings-help">Productos que el asesor puede encontrar en modo buscador · se actualiza con el sync</p>
+          </div>
+          {(() => {
+            const state = searchIndexState(stores && stores.buscador);
+            return <span className={`settings-store-state ${state.className}`}>{state.text}</span>;
+          })()}
+        </li>
       </ul>
     </section>
   );

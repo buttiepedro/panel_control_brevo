@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS gmpromociones_lista_precios (
   variantes jsonb
 );
 CREATE INDEX IF NOT EXISTS gmpromociones_lista_precios_link_idx ON gmpromociones_lista_precios (link_pagina);
+ALTER TABLE gmpromociones_lista_precios ADD COLUMN IF NOT EXISTS categorias text[];
 
 CREATE TABLE IF NOT EXISTS productos_NewTable (
   id serial PRIMARY KEY,
@@ -38,6 +39,24 @@ CREATE TABLE IF NOT EXISTS tiers_NewTable (
 CREATE INDEX IF NOT EXISTS tiers_newtable_producto_idx ON tiers_NewTable (producto_id);
 `;
 
+// Índice del buscador de productos con IA (bot/search.js): un vector de significado por
+// producto (pgvector) y el nombre normalizado para la búsqueda por texto (pg_trgm).
+const SEARCH_SQL = `
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE TABLE IF NOT EXISTS productos_busqueda (
+  product_id bigint PRIMARY KEY,
+  nombre_norm text NOT NULL,
+  texto text NOT NULL,
+  hash text NOT NULL,
+  modelo text NOT NULL,
+  embedding vector(1536) NOT NULL,
+  actualizado_en timestamp DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS productos_busqueda_embedding_idx ON productos_busqueda USING hnsw (embedding vector_cosine_ops);
+CREATE INDEX IF NOT EXISTS productos_busqueda_nombre_idx ON productos_busqueda USING gin (nombre_norm gin_trgm_ops);
+`;
+
 function memorySql(table) {
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table)) throw new Error(`Nombre de tabla inválido: ${table}`);
   return `
@@ -54,7 +73,13 @@ async function ensureSchema() {
   const cfg = getConfig();
   if (!cfg.postgresUrl) return false;
   await getPg().query(SCHEMA_SQL + memorySql(cfg.memoryTables.comercial));
+  // Si el Postgres no tiene pgvector, el bot sigue andando con la lista completa.
+  try {
+    await getPg().query(SEARCH_SQL);
+  } catch (err) {
+    console.error('[bot] no se pudo crear el índice del buscador (¿falta pgvector?):', err.message);
+  }
   return true;
 }
 
-module.exports = { ensureSchema, SCHEMA_SQL, memorySql };
+module.exports = { ensureSchema, SCHEMA_SQL, SEARCH_SQL, memorySql };

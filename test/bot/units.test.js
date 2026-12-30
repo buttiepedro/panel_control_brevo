@@ -9,14 +9,23 @@ const { toChatMessage, toStored } = require('../../bot/memory');
 
 const values = {
   mensaje: 'hola', fecha: 'lunes 30/11/2026', empresa_info: 'GM', ultimo_producto: '', faqs: 'F', catalogos: 'C',
-  lista_final: 'L', respuesta_faqs: 'SIN_ACCION', respuesta_comercial: 'R', ...historyBlocks(''),
+  lista_final: 'L', indice_categorias: 'I', respuesta_faqs: 'SIN_ACCION', respuesta_comercial: 'R', ...historyBlocks(''),
 };
 
-test('los 6 prompts renderizan sin placeholders ni expresiones de n8n', () => {
-  for (const name of ['faqs.system', 'faqs.user', 'comercial.system', 'comercial.user', 'redactor.system', 'redactor.user']) {
+test('los 7 prompts renderizan sin placeholders ni expresiones de n8n', () => {
+  for (const name of ['faqs.system', 'faqs.user', 'comercial.system', 'comercial.buscador.system', 'comercial.user', 'redactor.system', 'redactor.user']) {
     const text = render(name, values);
     assert.doesNotMatch(text, /\{\{|\$\(|\$json/, name);
   }
+});
+
+test('el prompt del buscador no lleva el catálogo y deja lo variable al final', () => {
+  const text = render('comercial.buscador.system', { ...values, indice_categorias: 'Mates (2)', historial_obligatorio: 'HISTORIAL X' });
+  assert.doesNotMatch(text, /lista_final/);
+  assert.match(text, /buscar_productos/);
+  assert.match(text, /Mates \(2\)/);
+  assert.ok(text.indexOf('Fecha de hoy') > text.indexOf('# TONO'), 'la fecha va después de las reglas fijas');
+  assert.ok(text.trim().endsWith('HISTORIAL X'), 'el historial va al final para no romper el caché');
 });
 
 test('render exige todos los valores', () => {

@@ -7,7 +7,7 @@ const context = require('./context');
 const { messageToText } = require('./media');
 const { createDebouncer } = require('./debounce');
 const { runAgent } = require('./agent');
-const { FAQ_TOOLS, COMERCIAL_TOOLS } = require('./tools');
+const { FAQ_TOOLS, COMERCIAL_TOOLS, COMERCIAL_TOOLS_BUSCADOR } = require('./tools');
 const { render, todayLabel, historyBlocks } = require('./prompts');
 const { notifyError } = require('./errors');
 const conversations = require('../services/conversations');
@@ -80,15 +80,20 @@ async function handleEvent(body) {
   return 'encolado';
 }
 
-async function loadAgentContext(phone, prefix) {
-  const [empresa_info, faqs, catalogos, lista_final, ultimo_producto] = await Promise.all([
+// Con el buscador, el asesor recibe un índice de categorías en lugar del catálogo entero.
+async function loadAgentContext(phone, prefix, catalogMode = 'lista') {
+  const buscador = catalogMode === 'buscador';
+  const [empresa_info, faqs, catalogos, catalogo, ultimo_producto] = await Promise.all([
     context.getBusinessInfo(),
     context.getFaqs(),
     context.getCatalogsText(),
-    context.getListaFinal(),
+    buscador ? context.getCategoryIndex() : context.getListaFinal(),
     context.getUltimoProducto(phone, prefix),
   ]);
-  return { empresa_info, faqs, catalogos, lista_final, ultimo_producto };
+  const data = { empresa_info, faqs, catalogos, ultimo_producto };
+  if (buscador) data.indice_categorias = catalogo;
+  else data.lista_final = catalogo;
+  return data;
 }
 
 async function runWithRetry(fn) {
@@ -105,7 +110,7 @@ async function processBatch(phone, entries, { text, last }) {
   const cfg = getConfig();
   const live = cfg.mode === 'live';
   const started = Date.now();
-  const run = { phoneNumber: phone, mode: cfg.mode, input: text, sent: false, derived: false, effects: [], trace: [] };
+  const run = { phoneNumber: phone, mode: cfg.mode, input: text, sent: false, derived: false, effects: [], trace: [], usage: {} };
 
   try {
     // El estado pudo cambiar mientras se esperaba (derivación o silencio manual).
@@ -119,7 +124,9 @@ async function processBatch(phone, entries, { text, last }) {
     // conversación en el panel (en n8n ambos venían de dashboard-api).
 
     const conversation = status.isDesilenced ? await context.getHistory(phone) : '';
-    const ctxData = await loadAgentContext(phone, cfg.redisPrefix);
+    const buscador = cfg.catalogMode === 'buscador';
+    run.catalogMode = buscador ? 'buscador' : 'lista';
+    const ctxData = await loadAgentContext(phone, cfg.redisPrefix, run.catalogMode);
     const fecha = todayLabel(cfg.timezone);
     const blocks = historyBlocks(conversation);
     const ctx = {
@@ -148,9 +155,9 @@ async function processBatch(phone, entries, { text, last }) {
       runAgent({
         name: 'comercial',
         model: cfg.llm.modelComercial,
-        system: render('comercial.system', { ...ctxData, fecha, ...blocks }),
+        system: render(buscador ? 'comercial.buscador.system' : 'comercial.system', { ...ctxData, fecha, ...blocks }),
         input: comercialInput,
-        tools: COMERCIAL_TOOLS,
+        tools: buscador ? COMERCIAL_TOOLS_BUSCADOR : COMERCIAL_TOOLS,
         memory: { table: cfg.memoryTables.comercial, sessionId: `${phone}_asistente_derivar`, save: live },
         ctx,
       }),
@@ -165,6 +172,7 @@ async function processBatch(phone, entries, { text, last }) {
         await notifyError(result.reason, `agente ${name}`, { telefono: phone });
       } else {
         run.trace.push(...result.value.trace.map((t) => ({ agent: name, ...t })));
+        run.usage[name] = result.value.usage || null;
       }
     }
     run.faqs = faqsResult.status === 'fulfilled' ? faqsResult.value.output || NO_ANSWER : NO_ANSWER;
@@ -185,6 +193,7 @@ async function processBatch(phone, entries, { text, last }) {
       ctx,
     });
     run.output = redactor.output;
+    run.usage.redactor = redactor.usage || null;
 
     if (!run.output) {
       run.skippedReason = 'respuesta_vacia';

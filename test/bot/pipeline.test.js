@@ -123,6 +123,42 @@ test('reactivado por un asesor: inyecta el historial del propio teléfono', asyn
   assert.match(system, /HISTORIAL RECIENTE[\s\S]*Agente: hola/);
 });
 
+test('modo buscador: el asesor recibe categorías y la herramienta buscar_productos, no la lista', async () => {
+  settings.setForTests({ mode: 'live', catalogMode: 'buscador' });
+  stub(context, 'getCategoryIndex', async () => 'Mates (3)');
+  stub(context, 'getListaFinal', async () => { throw new Error('no debería cargar la lista'); });
+  let comercial;
+  const fake = llm.chatCompletion;
+  llm.chatCompletion = async (args) => {
+    const system = args.messages[0].content;
+    if (!system.includes('Asistente de FAQs') && !system.includes('Editor Final')) comercial = args;
+    return { ...(await fake(args)), usage: { input: 100, cached: 60, output: 5 } };
+  };
+  await pipeline.processBatch('5493511111111', ...batch('quiero 100 mates'));
+  assert.equal(savedRun.catalogMode, 'buscador');
+  assert.match(comercial.messages[0].content, /Mates \(3\)/);
+  assert.doesNotMatch(comercial.messages[0].content, /Mate \(ID: 1\)/);
+  assert.ok(comercial.tools.some((t) => t.function.name === 'buscar_productos'));
+  // El comercial hizo 2 llamadas (herramienta + respuesta) y se suman sus tokens.
+  assert.deepEqual(savedRun.usage.comercial, { input: 200, cached: 120, output: 10, calls: 2 });
+  assert.deepEqual(savedRun.usage.redactor, { input: 100, cached: 60, output: 5, calls: 1 });
+});
+
+test('modo lista (por defecto): el asesor recibe el catálogo y no tiene buscar_productos', async () => {
+  settings.setForTests({ mode: 'live' });
+  let comercial;
+  const fake = llm.chatCompletion;
+  llm.chatCompletion = async (args) => {
+    const system = args.messages[0].content;
+    if (!system.includes('Asistente de FAQs') && !system.includes('Editor Final')) comercial = args;
+    return fake(args);
+  };
+  await pipeline.processBatch('5493511111111', ...batch('quiero 100 mates'));
+  assert.equal(savedRun.catalogMode, 'lista');
+  assert.match(comercial.messages[0].content, /Mate \(ID: 1\)/);
+  assert.ok(!comercial.tools.some((t) => t.function.name === 'buscar_productos'));
+});
+
 test('números fuera de los prefijos permitidos no reciben envío', async () => {
   settings.setForTests({ mode: 'live' });
   await pipeline.processBatch('34600111222', ...batch('hola'));

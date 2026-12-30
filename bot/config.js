@@ -19,6 +19,7 @@ function getConfig() {
     timezone: s.timezone,
     memoryWindow: s.memoryWindow,
     maxToolIterations: s.maxToolIterations,
+    catalogMode: s.catalogMode,
     redisPrefix: s.mode === 'shadow' ? 'shadow:' : '',
 
     brevo: { apiKey: s.brevoApiKey, agentId: s.brevoAgentId, baseUrl: s.brevoBaseUrl },
@@ -33,6 +34,7 @@ function getConfig() {
       modelRedactor: s.modelRedactor,
       modelVision: s.modelVision,
       modelTranscribe: s.modelTranscribe,
+      modelEmbeddings: s.modelEmbeddings,
       reasoningEffort: s.reasoningEffort,
     },
 
@@ -44,7 +46,7 @@ function getConfig() {
       wcConsumerKey: s.wcConsumerKey,
       wcConsumerSecret: s.wcConsumerSecret,
       preciosJsonUrl: s.preciosJsonUrl,
-      crons: { productos: s.cronProductos, variantes: s.cronVariantes, precios: s.cronPrecios },
+      crons: { productos: s.cronProductos, variantes: s.cronVariantes, precios: s.cronPrecios, buscador: s.cronBuscador },
     },
 
     business: {

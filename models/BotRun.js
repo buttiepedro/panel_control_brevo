@@ -15,6 +15,9 @@ const botRunSchema = new mongoose.Schema({
   effects: { type: Array, default: [] },
   trace: { type: Array, default: [] },
   error: { type: String, default: null },
+  // Tokens por agente ({ input, cached, output, calls }) para medir el costo de cada respuesta.
+  usage: { type: Object, default: {} },
+  catalogMode: { type: String, default: null },
   durationMs: Number,
   entries: Number,
   createdAt: { type: Date, default: Date.now, expires: 60 * 60 * 24 * 30 },

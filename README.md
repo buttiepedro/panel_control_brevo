@@ -156,7 +156,16 @@ corregidos están en [`docs/n8n/FLUJO.md`](docs/n8n/FLUJO.md).
 - `GET /api/bot/runs?phone=&limit=` (con `x-api-password`): últimas corridas, para
   comparar con n8n en modo sombra. `GET/PUT /api/bot/settings`: parámetros.
 - Sync de catálogo: se activa desde Configuración; manual con
-  `npm run sync -- productos|variantes|precios|all` (lee la configuración guardada).
+  `npm run sync -- productos|variantes|precios|buscador|all` (lee la configuración guardada).
+- Catálogo del asesor comercial (Configuración › Avanzado):
+  - **Lista completa**: el catálogo entero va en el prompt (~186.000 tokens por llamada).
+  - **Buscador con IA**: el asesor recibe solo un índice de categorías y usa la herramienta
+    `buscar_productos`, que combina búsqueda por significado (embeddings en pgvector) y por
+    texto (pg_trgm). El índice se recalcula en el sync `buscador`, solo para los productos
+    que cambiaron. Requiere la extensión `vector` en el Postgres del bot. Plan y motivos en
+    [`docs/plan-buscador-ia.md`](docs/plan-buscador-ia.md).
+- Cada corrida guarda en `botruns.usage` los tokens por agente (entrada, cacheados, salida).
+- Replay contra conversaciones reales: `scripts/replay-buscador.js` (ver el encabezado del archivo).
 
 ### Pasos para el corte
 

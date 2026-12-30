@@ -52,10 +52,12 @@ function fromResponsesOutput(output = []) {
 // Llamada de un agente vía Responses API (necesaria para usar herramientas con
 // modelos de razonamiento como gpt-6.1-terra). store:false → OpenAI no guarda la
 // conversación; el razonamiento viaja cifrado entre turnos.
-async function chatCompletion({ model, messages, tools }) {
+async function chatCompletion({ model, messages, tools, cacheKey }) {
   const { llm } = getConfig();
   const { instructions, input } = toResponsesInput(messages);
   const body = { model, instructions, input, store: false, include: ['reasoning.encrypted_content'] };
+  // Misma clave para el mismo agente: OpenAI rutea al mismo caché el prefijo fijo del prompt.
+  if (cacheKey) body.prompt_cache_key = cacheKey;
   if (tools && tools.length) {
     body.tools = tools.map((t) => ({
       type: 'function',
@@ -76,7 +78,56 @@ async function chatCompletion({ model, messages, tools }) {
     const reason = data.incomplete_details && data.incomplete_details.reason;
     throw new Error(`Respuesta incompleta de ${model}${reason ? `: ${reason}` : ''}`);
   }
-  return fromResponsesOutput(data.output);
+  return { ...fromResponsesOutput(data.output), usage: normalizeUsage(data.usage) };
+}
+
+// Tokens de una llamada: entrada total, la parte leída del caché y salida.
+function normalizeUsage(usage) {
+  if (!usage) return null;
+  const details = usage.input_tokens_details || usage.prompt_tokens_details || {};
+  return {
+    input: usage.input_tokens ?? usage.prompt_tokens ?? 0,
+    cached: details.cached_tokens ?? 0,
+    output: usage.output_tokens ?? usage.completion_tokens ?? 0,
+  };
+}
+
+function addUsage(total, usage) {
+  if (!usage) return total;
+  const base = total || { input: 0, cached: 0, output: 0, calls: 0 };
+  return {
+    input: base.input + (usage.input || 0),
+    cached: base.cached + (usage.cached || 0),
+    output: base.output + (usage.output || 0),
+    calls: base.calls + (usage.calls || 1),
+  };
+}
+
+const EMBEDDING_DIMENSIONS = 1536;
+
+// Vectores de significado (embeddings) para el buscador de productos. Hasta 100 textos por llamada.
+async function embed(texts) {
+  const { llm } = getConfig();
+  const out = [];
+  for (let i = 0; i < texts.length; i += 100) {
+    const batch = texts.slice(i, i + 100);
+    const data = await request(`${llm.openaiUrl}/embeddings`, {
+      method: 'POST',
+      headers: openaiHeaders(),
+      // La tabla guarda vectores de EMBEDDING_DIMENSIONS; los modelos text-embedding-3 permiten fijarlo.
+      json: {
+        model: llm.modelEmbeddings,
+        input: batch,
+        ...(/^text-embedding-3/.test(llm.modelEmbeddings) ? { dimensions: EMBEDDING_DIMENSIONS } : {}),
+      },
+      timeoutMs: 120000,
+    });
+    if (!data || !Array.isArray(data.data) || data.data.length !== batch.length) {
+      throw new Error(`Respuesta de embeddings inválida (${llm.modelEmbeddings})`);
+    }
+    for (const item of [...data.data].sort((a, b) => a.index - b.index)) out.push(item.embedding);
+  }
+  return out;
 }
 
 async function transcribeAudio(buffer, contentType, filename = 'audio.ogg') {
@@ -111,4 +162,6 @@ async function analyzeImage(buffer, contentType, prompt) {
   return (data && data.choices && data.choices[0] && data.choices[0].message.content) || '';
 }
 
-module.exports = { chatCompletion, transcribeAudio, analyzeImage, toResponsesInput, fromResponsesOutput };
+module.exports = {
+  chatCompletion, transcribeAudio, analyzeImage, embed, EMBEDDING_DIMENSIONS, toResponsesInput, fromResponsesOutput, normalizeUsage, addUsage,
+};

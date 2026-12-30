@@ -18,6 +18,7 @@ function parseArgs(raw) {
 }
 
 async function runAgent({ name, model, system, input, tools = [], memory, ctx }) {
+  let usage = null;
   const cfg = getConfig();
   const history = memory ? await memoryStore.loadHistory(memory.table, memory.sessionId, cfg.memoryWindow) : [];
   const messages = [{ role: 'system', content: system }, ...history, { role: 'user', content: input }];
@@ -25,12 +26,13 @@ async function runAgent({ name, model, system, input, tools = [], memory, ctx })
   const trace = [];
 
   for (let i = 0; i < cfg.maxToolIterations; i += 1) {
-    const reply = await llm.chatCompletion({ model, messages, tools: tools.map(toolSchema) });
+    const reply = await llm.chatCompletion({ model, messages, tools: tools.map(toolSchema), cacheKey: `gm-${name}` });
+    usage = llm.addUsage(usage, reply.usage);
     const calls = reply.tool_calls || [];
     if (!calls.length) {
       const output = String(reply.content || '').trim();
       if (memory && memory.save) await memoryStore.saveTurn(memory.table, memory.sessionId, input, output);
-      return { output, trace };
+      return { output, trace, usage };
     }
     messages.push({ role: 'assistant', content: reply.content || null, tool_calls: calls, rawItems: reply.rawItems });
     for (const call of calls) {

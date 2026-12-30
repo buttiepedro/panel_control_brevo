@@ -14,7 +14,19 @@ function statusOf(conversation, created) {
 }
 
 // Registra un mensaje entrante (crea o actualiza) y devuelve el estado de silencio.
+// Si llegan a la vez dos mensajes de un número nuevo, los dos intentan crear la
+// conversación y el segundo choca con el índice único (E11000): se reintenta una vez,
+// y en el reintento ya encuentra la conversación creada por el primero.
 async function registerIncomingMessage(payload, now = new Date()) {
+  try {
+    return await upsertIncomingMessage(payload, now);
+  } catch (err) {
+    if (err && err.code === 11000) return upsertIncomingMessage(payload, now);
+    throw err;
+  }
+}
+
+async function upsertIncomingMessage(payload, now) {
   const {
     phoneNumber,
     whatsappName,

@@ -92,6 +92,9 @@ const getCatalogsText = () => cached('catalogs', async () => formatCatalogs(
 
 const getListaFinal = () => cached('lista', async () => catalog.buildListaFinal(await catalog.fetchListaRows()));
 
+// Modo buscador: solo las categorías con stock, en lugar del catálogo entero.
+const getCategoryIndex = () => cached('categorias', () => require('./search').categoryIndex());
+
 async function getUltimoProducto(phone, prefix) {
   const redis = getRedis();
   const key = `${phone}_ultimo_producto_mencionado`;
@@ -117,6 +120,7 @@ module.exports = {
   getFaqs,
   getCatalogsText,
   getListaFinal,
+  getCategoryIndex,
   getUltimoProducto,
   getHistory,
   saveHistory,
